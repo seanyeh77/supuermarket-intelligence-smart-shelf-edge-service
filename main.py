@@ -21,13 +21,14 @@ import argparse
 from dotenv import load_dotenv
 
 from web_app import create_app
-from logger import Logger
+import logging
+from logger import ApplicationLogger
 from Senser.Camera import CameraSensor
 from Senser.VL53L0XSensor import VL53L0XSensor
 from Senser.SensorBase import SensorController
 
 
-def run_server(app, socketio, logger, host="0.0.0.0", port=8080):
+def run_server(app, socketio, logger : logging.Logger, host="0.0.0.0", port=8080):
     """
     Start the Flask web server with SocketIO support.
 
@@ -53,13 +54,15 @@ def main():
     Main function to run the headless gaze tracker web server.
     Orchestrates the initialization and startup of all components.
     """
-    logger: Logger = Logger().get_logger()
 
     if os.path.exists(".env"):
         load_dotenv(".env")
-        logger.info("Loaded configuration from .env file")
+        print("Loaded configuration from .env file")
     else:
-        logger.info(".env file not found, using default configuration")
+        print(".env file not found, using environment variables or defaults")
+
+    level = os.getenv("LOG_LEVEL", "INFO").upper()
+    logger : logging.Logger = ApplicationLogger(level=level).get_logger()
 
     # Parse command-line arguments
     parser = argparse.ArgumentParser(

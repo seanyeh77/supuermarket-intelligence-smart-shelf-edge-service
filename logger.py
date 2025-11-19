@@ -1,13 +1,12 @@
 import logging
 
-
-class Logger:
+class ApplicationLogger:
     """
     Logger class to handle logging setup for the application.
     """
 
     def __init__(self, name="gaze_tracker", level=logging.INFO):
-        self.logger = logging.getLogger(name)
+        self.logger :logging.Logger = logging.getLogger(name)
         self.logger.setLevel(level)
         ch = logging.StreamHandler()
         ch.setLevel(level)
@@ -17,5 +16,5 @@ class Logger:
         ch.setFormatter(formatter)
         self.logger.addHandler(ch)
 
-    def get_logger(self):
+    def get_logger(self) -> logging.Logger:
         return self.logger

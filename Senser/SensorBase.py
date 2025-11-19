@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from typing import Optional, Type, Dict, Any, Callable, List
 from dataclasses import dataclass, field
 
-from logger import Logger
+from logger import ApplicationLogger
 
 
 class BaseSensor(ABC):
