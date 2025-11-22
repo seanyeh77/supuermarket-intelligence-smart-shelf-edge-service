@@ -40,6 +40,7 @@ class VL53L0XSensor(BaseSensor):
     def is_available(self) -> bool:
         """Check if the sensor hardware is available."""
         try:
-            return self._sensor.range is None or self._sensor.range <= 0
+
+            return not (self._sensor.range is None or self._sensor.range <= 0)
         except Exception:
             return False

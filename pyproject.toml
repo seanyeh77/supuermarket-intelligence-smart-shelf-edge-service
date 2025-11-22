@@ -9,6 +9,7 @@ dependencies = [
     "eventlet>=0.40.3",
     "flask>=3.1.2",
     "flask-socketio>=5.5.1",
+    "jetson-gpio>=2.1.12",
     "numpy>=2.2.6",
     "opencv-python>=4.11.0.86",
     "python-dotenv>=1.2.1",
