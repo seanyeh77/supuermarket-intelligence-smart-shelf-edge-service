@@ -1,7 +1,7 @@
-from VL53L0XSensor import VL53L0XSensor
+from Senser.VL53L0XSensor import VL53L0XSensor
 
 def main():
-    senser = VL53L0XSensor()
+    senser = VL53L0XSensor(measurement_timing_budget=300000)
     if senser.is_available():
         last_status = None
         while True:
