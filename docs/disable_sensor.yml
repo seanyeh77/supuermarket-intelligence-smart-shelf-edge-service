@@ -1,0 +1,25 @@
+Disable Sensor Endpoint
+---
+tags:
+  - Sensors
+summary: Disable a sensor
+description: Turn off the master switch for a specific sensor (power cut).
+parameters:
+  - name: sid
+    in: path
+    type: string
+    required: true
+    description: Sensor ID (e.g., 'camera', 'vl53l0x')
+responses:
+  200:
+    description: Sensor successfully disabled
+    schema:
+      $ref: '#/definitions/SensorActionResponse'
+    examples:
+      application/json:
+        status: disabled
+        id: camera
+  404:
+    description: Sensor not found
+    schema:
+      $ref: '#/definitions/ErrorResponse'

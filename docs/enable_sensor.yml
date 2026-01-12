@@ -1,0 +1,25 @@
+Enable Sensor Endpoint
+---
+tags:
+  - Sensors
+summary: Enable a sensor
+description: Turn on the master switch for a specific sensor.
+parameters:
+  - name: sid
+    in: path
+    type: string
+    required: true
+    description: Sensor ID (e.g., 'camera', 'vl53l0x')
+responses:
+  200:
+    description: Sensor successfully enabled
+    schema:
+      $ref: '#/definitions/SensorActionResponse'
+    examples:
+      application/json:
+        status: enabled
+        id: camera
+  404:
+    description: Sensor not found
+    schema:
+      $ref: '#/definitions/ErrorResponse'

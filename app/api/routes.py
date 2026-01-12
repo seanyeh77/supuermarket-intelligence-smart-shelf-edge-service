@@ -1,0 +1,350 @@
+"""
+FastAPI routes for Edge Service REST API
+Updated to support Thin Edge architecture with SensorManager
+"""
+import time
+import json
+import logging
+import asyncio
+from typing import List
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from config import settings, SENSOR_MODE
+from app.core import data_loop, redis_client, get_sensor_manager
+from app.sensors import create_distance_sensor, create_camera
+from .models import (
+    HealthResponse,
+    SystemStatus,
+    SensorInfo,
+    SensorReading,
+    DistanceReading,
+    SensorHistoryResponse,
+    LoopControlRequest,
+    LoopControlResponse,
+    LoopConfig,
+    ConfigUpdateRequest,
+    ConfigUpdateResponse,
+    RedisConfigResponse,
+    SensorControlResponse,
+    ErrorResponse
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+# Health & Status Endpoints
+@router.get("/health", response_model=HealthResponse)
+async def health_check():
+    """Health check endpoint"""
+    return HealthResponse(
+        status="ok",
+        timestamp=time.time(),
+        version=settings.api_version,
+        sensor_mode=str(SENSOR_MODE)
+    )
+
+
+@router.get("/status", response_model=SystemStatus)
+async def get_status():
+    """
+    Get system status - reads from Redis and SensorManager
+    Thin Edge: Does not block on sensor reads, just reports current state
+    """
+    try:
+        # Check Redis connection
+        redis_connected = True
+        sensor_enabled = None
+        
+        try:
+            await redis_client._client.ping()
+            
+            # Read sensor config from Redis
+            config_data = await redis_client._client.get("sensor:config")
+            if config_data:
+                config = json.loads(config_data)
+                sensor_enabled = config.get("enabled", None)
+        except:
+            redis_connected = False
+        
+        # Get SensorManager stats (if available)
+        sensor_manager_stats = None
+        manager = get_sensor_manager()
+        if manager:
+            sensor_manager_stats = manager.get_statistics()
+        
+        # Get data loop stats (backward compatibility)
+        loop_stats = data_loop.get_stats()
+        
+        return SystemStatus(
+            running=loop_stats.get("running", False) or (sensor_manager_stats is not None),
+            sensor_mode=str(SENSOR_MODE),
+            sensor_manager=sensor_manager_stats,
+            data_loop=loop_stats,
+            redis_connected=redis_connected,
+            sensor_enabled=sensor_enabled
+        )
+    except Exception as e:
+        logger.error(f"Error getting status: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Sensor Endpoints
+@router.get("/sensors", response_model=List[SensorInfo])
+async def list_sensors():
+    """List all available sensors"""
+    sensors_info = []
+    
+    # Distance sensor
+    if data_loop._distance_sensor:
+        info = data_loop._distance_sensor.get_info()
+        sensors_info.append(SensorInfo(
+            name=info["name"],
+            type=info["type"],
+            mode=info["mode"],
+            enabled=info["enabled"],
+            initialized=info["initialized"],
+            metadata={k: v for k, v in info.items() if k not in ["name", "type", "mode", "enabled", "initialized"]}
+        ))
+    
+    return sensors_info
+
+
+@router.get("/sensors/distance/latest", response_model=DistanceReading)
+async def get_latest_distance():
+    """Get latest distance sensor reading"""
+    try:
+        if not data_loop._distance_sensor:
+            raise HTTPException(status_code=503, detail="Distance sensor not initialized")
+        
+        sensor_name = data_loop._distance_sensor.name
+        data = await redis_client.get_sensor_data(sensor_name)
+        
+        if not data:
+            raise HTTPException(status_code=404, detail="No sensor data available")
+        
+        return DistanceReading(**data)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting distance reading: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/sensors/distance/history", response_model=SensorHistoryResponse)
+async def get_distance_history(
+    limit: int = Query(default=100, ge=1, le=1000, description="Maximum number of readings")
+):
+    """Get distance sensor reading history"""
+    try:
+        if not data_loop._distance_sensor:
+            raise HTTPException(status_code=503, detail="Distance sensor not initialized")
+        
+        sensor_name = data_loop._distance_sensor.name
+        readings = await redis_client.get_sensor_history(sensor_name, limit=limit)
+        
+        return SensorHistoryResponse(
+            sensor_name=sensor_name,
+            count=len(readings),
+            readings=readings
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting distance history: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/sensors/start", response_model=SensorControlResponse)
+async def start_sensor():
+    """
+    Start sensor reading by enabling it in Redis config
+    Thin Edge: Updates flag in Redis, doesn't block main thread
+    SensorManager checks this flag and resumes reading
+    """
+    try:
+        if not redis_client._client:
+            raise HTTPException(status_code=503, detail="Redis not connected")
+        
+        config_key = "sensor:config"
+        config_data = {"enabled": True}
+        
+        await redis_client._client.set(config_key, json.dumps(config_data))
+        logger.info("Sensor enabled via /sensors/start")
+        
+        return SensorControlResponse(
+            success=True,
+            message="Sensor reading enabled in Redis config",
+            sensor_enabled=True
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error starting sensor: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/sensors/stop", response_model=SensorControlResponse)
+async def stop_sensor():
+    """
+    Stop sensor reading by disabling it in Redis config
+    Thin Edge: Updates flag in Redis, doesn't block main thread
+    SensorManager checks this flag and pauses reading
+    """
+    try:
+        if not redis_client._client:
+            raise HTTPException(status_code=503, detail="Redis not connected")
+        
+        config_key = "sensor:config"
+        config_data = {"enabled": False}
+        
+        await redis_client._client.set(config_key, json.dumps(config_data))
+        logger.info("Sensor disabled via /sensors/stop")
+        
+        return SensorControlResponse(
+            success=True,
+            message="Sensor reading disabled in Redis config",
+            sensor_enabled=False
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error stopping sensor: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Data Loop Control Endpoints
+@router.post("/loop/control", response_model=LoopControlResponse)
+async def control_loop(request: LoopControlRequest):
+    """Start or stop the data collection loop"""
+    try:
+        if request.action == "start":
+            if data_loop._running:
+                return LoopControlResponse(
+                    success=False,
+                    action=request.action,
+                    message="Data loop is already running"
+                )
+            await data_loop.start()
+            return LoopControlResponse(
+                success=True,
+                action=request.action,
+                message="Data loop started successfully"
+            )
+        
+        elif request.action == "stop":
+            if not data_loop._running:
+                return LoopControlResponse(
+                    success=False,
+                    action=request.action,
+                    message="Data loop is not running"
+                )
+            await data_loop.stop()
+            return LoopControlResponse(
+                success=True,
+                action=request.action,
+                message="Data loop stopped successfully"
+            )
+    
+    except Exception as e:
+        logger.error(f"Error controlling loop: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/loop/stats")
+async def get_loop_stats():
+    """Get data loop statistics"""
+    return data_loop.get_stats()
+
+
+# Configuration Endpoints
+@router.get("/config")
+async def get_config():
+    """Get current configuration"""
+    return {
+        "sensor_mode": str(settings.sensor_mode),
+        "read_interval": settings.sensor_read_interval,
+        "redis": {
+            "host": settings.redis_host,
+            "port": settings.redis_port,
+        },
+        "api_version": settings.api_version
+    }
+
+
+@router.post("/config", response_model=ConfigUpdateResponse)
+async def update_config(request: ConfigUpdateRequest):
+    """
+    Update configuration in Redis
+    Thin Edge: Updates config flags, doesn't restart services
+    SensorManager reads these flags in its background loop
+    """
+    try:
+        if not redis_client._client:
+            raise HTTPException(status_code=503, detail="Redis not connected")
+        
+        updated = {}
+        
+        # Update sensor enabled flag in Redis
+        if request.sensor_enabled is not None:
+            config_key = "sensor:config"
+            config_data = {"enabled": request.sensor_enabled}
+            
+            await redis_client._client.set(config_key, json.dumps(config_data))
+            updated["sensor_enabled"] = request.sensor_enabled
+            logger.info(f"Updated sensor:config enabled={request.sensor_enabled}")
+        
+        # Update read interval (stored for reference, SensorManager uses interval from init)
+        if request.read_interval is not None:
+            updated["read_interval"] = request.read_interval
+            logger.info(f"Read interval noted: {request.read_interval}s")
+        
+        # Update max history
+        if request.max_history is not None:
+            updated["max_history"] = request.max_history
+            logger.info(f"Max history noted: {request.max_history}")
+        
+        return ConfigUpdateResponse(
+            success=True,
+            message=f"Configuration updated: {', '.join(updated.keys())}",
+            updated=updated
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating config: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/config/redis", response_model=RedisConfigResponse)
+async def get_redis_config():
+    """
+    Get current sensor configuration from Redis
+    Shows what the SensorManager is actually using
+    """
+    try:
+        if not redis_client._client:
+            raise HTTPException(status_code=503, detail="Redis not connected")
+        
+        config_key = "sensor:config"
+        config_data = await redis_client._client.get(config_key)
+        
+        if config_data:
+            config = json.loads(config_data)
+            return RedisConfigResponse(
+                enabled=config.get("enabled", True),
+                timestamp=time.time()
+            )
+        else:
+            # Default if not set
+            return RedisConfigResponse(
+                enabled=True,
+                timestamp=time.time()
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting Redis config: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+

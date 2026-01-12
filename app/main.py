@@ -1,0 +1,156 @@
+"""
+Main FastAPI application for Edge Service
+"""
+import logging
+import asyncio
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from config import settings
+from app.core import data_loop
+from app.api import router
+from app.sensors import create_camera
+
+# Configure logging
+logging.basicConfig(
+    level=getattr(logging, settings.log_level),
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+
+# Global camera instance for video feed
+_camera = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan handler - startup and shutdown"""
+    global _camera
+    
+    # Startup
+    logger.info("Starting Edge Service...")
+    logger.info(f"Sensor Mode: {settings.sensor_mode}")
+    logger.info(f"Read Interval: {settings.sensor_read_interval}s")
+    
+    try:
+        # Initialize data loop and sensors
+        await data_loop.initialize()
+        
+        # Initialize camera for video feed
+        _camera = create_camera()
+        await _camera.initialize()
+        logger.info("Camera initialized for video feed")
+        
+        # Start the data collection loop
+        await data_loop.start()
+        
+        logger.info("Edge Service started successfully")
+    except Exception as e:
+        logger.error(f"Failed to start Edge Service: {e}")
+        raise
+    
+    yield
+    
+    # Shutdown
+    logger.info("Shutting down Edge Service...")
+    if _camera:
+        await _camera.close()
+    await data_loop.shutdown()
+    logger.info("Edge Service shutdown complete")
+
+
+# Create FastAPI application
+app = FastAPI(
+    title=settings.api_title,
+    version=settings.api_version,
+    description="Smart Shelf Edge Service - Thin Edge Client with Virtual Sensors",
+    lifespan=lifespan
+)
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Configure appropriately for production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include API routes
+app.include_router(router, prefix="/api/v1")
+
+
+@app.get("/")
+async def root():
+    """Root endpoint"""
+    return {
+        "service": settings.api_title,
+        "version": settings.api_version,
+        "sensor_mode": str(settings.sensor_mode),
+        "status": "running"
+    }
+
+
+@app.get("/ping")
+async def ping():
+    """Simple ping endpoint"""
+    return {"pong": True}
+
+
+async def generate_video_frames():
+    """
+    Generate MJPEG video frames from VirtualCamera
+    Yields frames in the format required for MJPEG streaming
+    """
+    global _camera
+    
+    if not _camera:
+        logger.error("Camera not initialized for video feed")
+        return
+    
+    try:
+        while True:
+            # Read frame from camera
+            frame_data = await _camera.read()
+            
+            if frame_data and frame_data.get("frame_data"):
+                # Get base64 image data
+                import base64
+                frame_bytes = base64.b64decode(frame_data["frame_data"])
+                
+                # Yield frame in MJPEG format
+                yield (
+                    b'--frame\r\n'
+                    b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n'
+                )
+            
+            # Control frame rate (approx 10 FPS for MJPEG stream)
+            await asyncio.sleep(0.1)
+    except asyncio.CancelledError:
+        logger.info("Video feed cancelled")
+    except Exception as e:
+        logger.error(f"Error generating video frames: {e}")
+
+
+@app.get("/video_feed")
+async def video_feed():
+    """
+    MJPEG video stream from VirtualCamera
+    Returns multipart/x-mixed-replace stream for browser viewing
+    """
+    return StreamingResponse(
+        generate_video_frames(),
+        media_type="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "app.main:app",
+        host=settings.api_host,
+        port=settings.api_port,
+        reload=False
+    )

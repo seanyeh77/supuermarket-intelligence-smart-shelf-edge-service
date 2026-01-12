@@ -1,0 +1,22 @@
+List Sensors Endpoint
+---
+tags:
+  - Sensors
+summary: List all sensors and their states
+description: Returns information about all available sensors including their availability and enabled status.
+responses:
+  200:
+    description: Successfully retrieved sensor status
+    schema:
+      type: object
+      additionalProperties:
+        $ref: '#/definitions/SensorStatus'
+    examples:
+      application/json:
+        camera:
+          available: true
+          enabled: true
+          streaming: false
+        vl53l0x:
+          available: true
+          enabled: false

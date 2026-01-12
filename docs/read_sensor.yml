@@ -1,0 +1,32 @@
+Read Sensor Endpoint
+---
+tags:
+  - Sensors
+summary: Read sensor data
+description: |
+  Perform a one-off sensor read.
+  - For camera: If not streaming, opens, captures, and closes. If streaming, returns current frame.
+  - For other sensors: Returns sensor data.
+  Note: Binary frame data is excluded from JSON response.
+parameters:
+  - name: sid
+    in: path
+    type: string
+    required: true
+    description: Sensor ID (e.g., 'camera', 'vl53l0x')
+responses:
+  200:
+    description: Sensor data successfully read
+    schema:
+      type: object
+      properties:
+        info:
+          type: string
+          description: Information about the reading
+    examples:
+      application/json:
+        info: Frame captured (binary data hidden)
+  404:
+    description: Sensor not found
+    schema:
+      $ref: '#/definitions/ErrorResponse'

@@ -1,0 +1,26 @@
+Stop Camera Stream Endpoint
+---
+tags:
+  - Camera
+summary: Stop camera streaming
+description: Explicitly switch camera to on-demand mode (closes camera).
+responses:
+  200:
+    description: Streaming stopped successfully
+    schema:
+      type: object
+      properties:
+        status:
+          type: string
+          example: streaming_stopped
+    examples:
+      application/json:
+        status: streaming_stopped
+  404:
+    description: Camera not found
+    schema:
+      $ref: '#/definitions/ErrorResponse'
+  500:
+    description: Internal error
+    schema:
+      $ref: '#/definitions/ErrorResponse'

@@ -1,0 +1,26 @@
+Start Camera Stream Endpoint
+---
+tags:
+  - Camera
+summary: Start camera streaming
+description: Explicitly switch camera to streaming mode (keeps camera open).
+responses:
+  200:
+    description: Streaming started successfully
+    schema:
+      type: object
+      properties:
+        status:
+          type: string
+          example: streaming_started
+    examples:
+      application/json:
+        status: streaming_started
+  404:
+    description: Camera not found
+    schema:
+      $ref: '#/definitions/ErrorResponse'
+  500:
+    description: Internal error
+    schema:
+      $ref: '#/definitions/ErrorResponse'

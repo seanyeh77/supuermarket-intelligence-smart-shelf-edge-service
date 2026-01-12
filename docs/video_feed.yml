@@ -1,0 +1,24 @@
+Video Feed Endpoint
+---
+tags:
+  - Camera
+summary: MJPEG video stream
+description: Returns an MJPEG stream from the camera. Automatically starts streaming if not already active.
+produces:
+  - multipart/x-mixed-replace
+responses:
+  200:
+    description: MJPEG video stream
+    content:
+      multipart/x-mixed-replace:
+        schema:
+          type: string
+          format: binary
+  403:
+    description: Camera is disabled
+    schema:
+      type: string
+  500:
+    description: Camera is missing
+    schema:
+      type: string
