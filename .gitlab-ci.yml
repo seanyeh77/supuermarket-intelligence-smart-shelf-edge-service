@@ -1,0 +1,65 @@
+stages:
+  - test
+
+variables:
+  PYTHON_VERSION: "3.10"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip
+    - .venv/
+
+test:
+  stage: test
+  image: python:3.10-slim
+  services:
+    - redis:7-alpine
+  variables:
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    SENSOR_MODE: VIRTUAL
+    PYTHONUNBUFFERED: "1"
+  before_script:
+    # Install system dependencies
+    - apt-get update -qq
+    - apt-get install -y -qq git
+    
+    # Install Python dependencies
+    - pip install --upgrade pip
+    - pip install uv
+    - uv pip install --system -e .
+    - uv pip install --system pytest pytest-asyncio pytest-cov httpx
+    
+  script:
+    # Wait for Redis to be ready
+    - until nc -z redis 6379; do echo "Waiting for Redis..."; sleep 1; done || true
+    
+    # Run tests with coverage
+    - pytest -v --cov=app --cov-report=term-missing --cov-report=xml
+    
+  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    paths:
+      - coverage.xml
+    expire_in: 30 days
+    when: always
+
+lint:
+  stage: test
+  image: python:3.10-slim
+  before_script:
+    - pip install --upgrade pip
+    - pip install uv
+    - uv pip install --system -e .
+    - uv pip install --system ruff mypy
+  script:
+    # Run linting
+    - ruff check app/ tests/
+    - mypy app/
+  allow_failure: true
