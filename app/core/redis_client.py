@@ -5,7 +5,6 @@ Handles all Redis operations for data persistence and buffering
 import json
 import logging
 from typing import Any, Dict, List, Optional
-from datetime import datetime
 import redis.asyncio as redis
 from config import settings
 
