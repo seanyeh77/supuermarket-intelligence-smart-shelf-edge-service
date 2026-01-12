@@ -26,8 +26,8 @@ test:
     - apt-get install -y -qq git python3-pip
     
     # Install Python dependencies
-    - pip install --upgrade pip
-    - pip install uv
+    - pip3 install --upgrade pip
+    - pip3 install uv
     - uv pip install --system -e .
     - uv pip install --system pytest pytest-asyncio pytest-cov httpx
     
