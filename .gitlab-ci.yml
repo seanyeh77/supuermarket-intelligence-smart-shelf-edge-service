@@ -23,11 +23,11 @@ test:
   before_script:
     # Install system dependencies
     - apt-get update -qq
-    - apt-get install -y -qq git curl
+    - apt-get install -y -qq curl
     
     # Install uv
     - curl -LsSf https://astral.sh/uv/install.sh | sh
-    - export PATH="$HOME/.cargo/bin:$PATH"
+    - source $HOME/.local/bin/env
 
     # Install dependencies into the environment
     - uv pip install --system -e .
