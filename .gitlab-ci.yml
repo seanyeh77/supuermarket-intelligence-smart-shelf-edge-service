@@ -29,6 +29,12 @@ test:
     - curl -LsSf https://astral.sh/uv/install.sh | sh
     - source $HOME/.local/bin/env
 
+    # Create a virtual environment with Python 3.10
+    - uv venv .venv --python 3.10
+    
+    # Activate the environment
+    - source .venv/bin/activate
+
     # Install dependencies into the environment
     - uv pip install --system -e .
     - uv pip install --system pytest pytest-asyncio pytest-cov httpx
