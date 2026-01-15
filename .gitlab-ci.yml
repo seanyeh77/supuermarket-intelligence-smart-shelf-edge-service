@@ -29,26 +29,26 @@ test:
     - uv sync --frozen
 
   script:
-    # Wait for Redis to be ready
+    # Wait for Redis to be ready using redis-py
     - |
-      python3 -c "
-      import socket
+      uv run python3 << 'EOF'
+      import redis
       import time
       import sys
+      
       for i in range(30):
           try:
-              sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-              sock.settimeout(1)
-              sock.connect(('redis', 6379))
-              sock.close()
+              client = redis.Redis(host='redis', port=6379, socket_connect_timeout=1)
+              client.ping()
               print('Redis is ready!')
-              sys.exit(0)
-          except:
-              print(f'Waiting for Redis... ({i+1}/30)')
+              break
+          except Exception as e:
+              print(f'Waiting for Redis... ({i+1}/30): {e}')
               time.sleep(1)
-      print('Redis failed to start')
-      sys.exit(1)
-      "
+      else:
+          print('Redis failed to start after 30 attempts')
+          sys.exit(1)
+      EOF
     
     # Run tests with coverage
     - uv run pytest -v --cov=src/app --cov-report=term-missing --cov-report=xml
