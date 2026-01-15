@@ -39,7 +39,7 @@ See [docs/HARDWARE_SENSORS.md](docs/HARDWARE_SENSORS.md) for detailed hardware s
 **1. Clone and configure**
 ```bash
 git clone <repository-url>
-cd edge-service
+cd smart-shelf-edge-service
 
 # Copy environment file
 cp .env.example .env
@@ -83,9 +83,7 @@ docker-compose down -v
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Create virtual environment and install packages
-uv venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-uv pip install -e .
+uv sync --no-dev
 ```
 
 **2. Install development dependencies**
@@ -116,10 +114,10 @@ cp .env.example .env
 **5. Run the service**
 ```bash
 # Development mode with auto-reload
-uvicorn app.api.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 # Or using the app module
-python -m uvicorn app.api.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 **6. Run tests**
@@ -337,6 +335,7 @@ Interactive API documentation is available at:
 
 - **Swagger UI**: `http://localhost:8000/docs`
 - **ReDoc**: `http://localhost:8000/redoc`
+- **Openapi Json**: `http://localhost:8000/openapi.json`
 
 ---
 
@@ -379,7 +378,6 @@ edge-service/
 │   ├── core/         # Core business logic
 │   │   ├── data_loop.py      # Main 3Hz sensor loop
 │   │   └── sensor_manager.py # Sensor lifecycle management
-│   ├── grpc/         # gRPC server (optional)
 │   └── sensors/      # Sensor implementations
 │       ├── base.py            # Abstract sensor interface
 │       ├── virtual_distance.py # Virtual distance sensor
@@ -399,16 +397,17 @@ edge-service/
 # All tests
 pytest -v
 
-# With coverage report
+# With coverage report (requires pytest-cov)
 pytest --cov=app --cov-report=html
 open htmlcov/index.html
 
 # Specific test categories
 pytest tests/test_api.py -v           # API tests
-pytest tests/test_core_loop.py -v     # Core loop tests
+pytest tests/test_data_loop.py -v     # Data loop tests
 pytest tests/test_virtual_*.py -v     # Virtual sensor tests
 
 # Watch mode (requires pytest-watch)
+pip install pytest-watch
 ptw -- -v
 ```
 

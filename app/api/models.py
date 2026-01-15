@@ -1,6 +1,7 @@
 """
 Pydantic models for API request/response schemas
 """
+
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
 from datetime import datetime
@@ -9,6 +10,7 @@ from datetime import datetime
 # Status & Health Models
 class HealthResponse(BaseModel):
     """Health check response"""
+
     status: str
     timestamp: float
     version: str
@@ -17,6 +19,7 @@ class HealthResponse(BaseModel):
 
 class SystemStatus(BaseModel):
     """System status response"""
+
     running: bool
     uptime_seconds: Optional[float] = None
     sensor_mode: str
@@ -29,6 +32,7 @@ class SystemStatus(BaseModel):
 # Sensor Models
 class SensorInfo(BaseModel):
     """Sensor information"""
+
     name: str
     type: str
     mode: str
@@ -39,6 +43,7 @@ class SensorInfo(BaseModel):
 
 class SensorReading(BaseModel):
     """Generic sensor reading"""
+
     sensor: str
     timestamp: float
     data: Dict[str, Any]
@@ -46,6 +51,7 @@ class SensorReading(BaseModel):
 
 class DistanceReading(BaseModel):
     """Distance sensor reading"""
+
     distance_mm: float
     timestamp: float
     sensor: str
@@ -54,6 +60,7 @@ class DistanceReading(BaseModel):
 
 class SensorHistoryResponse(BaseModel):
     """Sensor history response"""
+
     sensor_name: str
     count: int
     readings: List[Dict[str, Any]]
@@ -62,19 +69,28 @@ class SensorHistoryResponse(BaseModel):
 # Configuration Models
 class SensorConfig(BaseModel):
     """Sensor configuration update"""
+
     enabled: Optional[bool] = None
     read_interval: Optional[float] = Field(None, ge=0.01, le=10.0)
 
 
 class ConfigUpdateRequest(BaseModel):
     """Configuration update request for Redis"""
-    sensor_enabled: Optional[bool] = Field(None, description="Enable/disable sensor reading")
-    read_interval: Optional[float] = Field(None, ge=0.05, le=10.0, description="Read interval in seconds")
-    max_history: Optional[int] = Field(None, ge=10, le=10000, description="Maximum history entries")
+
+    sensor_enabled: Optional[bool] = Field(
+        None, description="Enable/disable sensor reading"
+    )
+    read_interval: Optional[float] = Field(
+        None, ge=0.05, le=10.0, description="Read interval in seconds"
+    )
+    max_history: Optional[int] = Field(
+        None, ge=10, le=10000, description="Maximum history entries"
+    )
 
 
 class ConfigUpdateResponse(BaseModel):
     """Configuration update response"""
+
     success: bool
     message: str
     updated: Dict[str, Any] = Field(default_factory=dict)
@@ -82,23 +98,29 @@ class ConfigUpdateResponse(BaseModel):
 
 class RedisConfigResponse(BaseModel):
     """Redis configuration response"""
+
     enabled: bool
     timestamp: Optional[float] = None
 
 
 class LoopConfig(BaseModel):
     """Data loop configuration"""
-    interval_s: Optional[float] = Field(None, ge=0.01, le=10.0, description="Read interval in seconds")
+
+    interval_s: Optional[float] = Field(
+        None, ge=0.01, le=10.0, description="Read interval in seconds"
+    )
 
 
 # Control Models
 class LoopControlRequest(BaseModel):
     """Data loop control request"""
+
     action: str = Field(..., pattern="^(start|stop)$")
 
 
 class LoopControlResponse(BaseModel):
     """Data loop control response"""
+
     success: bool
     action: str
     message: str
@@ -106,16 +128,17 @@ class LoopControlResponse(BaseModel):
 
 class SensorControlResponse(BaseModel):
     """Sensor control response"""
+
     success: bool
     message: str
     sensor_enabled: Optional[bool] = None
     action: str
-    message: str
 
 
 # Error Models
 class ErrorResponse(BaseModel):
     """Error response"""
+
     error: str
     detail: Optional[str] = None
     timestamp: float

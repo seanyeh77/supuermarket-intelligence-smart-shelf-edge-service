@@ -4,10 +4,12 @@ Tests with real Redis connection
 """
 import asyncio
 import json
+import pytest
 import redis.asyncio as redis
 from app.core.sensor_manager import SensorManager
 
 
+@pytest.mark.asyncio
 async def test_sensor_manager_integration():
     """Integration test with real Redis"""
     print("=" * 60)

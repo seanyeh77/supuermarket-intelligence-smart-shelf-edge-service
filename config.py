@@ -59,12 +59,6 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
     
-    # MQTT Configuration (optional, for future use)
-    mqtt_enabled: bool = False
-    mqtt_broker_host: str = "localhost"
-    mqtt_broker_port: int = 1883
-    mqtt_topic_prefix: str = "edge/shelf"
-
 
 # Global settings instance
 settings = Settings()

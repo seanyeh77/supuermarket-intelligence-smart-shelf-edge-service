@@ -1,8 +1,11 @@
 """
 Main FastAPI application for Edge Service
 """
+
 import logging
 import asyncio
+import base64
+import uvicorn
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +18,7 @@ from app.sensors import create_camera
 # Configure logging
 logging.basicConfig(
     level=getattr(logging, settings.log_level),
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
 
@@ -28,31 +31,31 @@ _camera = None
 async def lifespan(app: FastAPI):
     """Application lifespan handler - startup and shutdown"""
     global _camera
-    
+
     # Startup
     logger.info("Starting Edge Service...")
     logger.info(f"Sensor Mode: {settings.sensor_mode}")
     logger.info(f"Read Interval: {settings.sensor_read_interval}s")
-    
+
     try:
         # Initialize data loop and sensors
         await data_loop.initialize()
-        
+
         # Initialize camera for video feed
         _camera = create_camera()
         await _camera.initialize()
         logger.info("Camera initialized for video feed")
-        
+
         # Start the data collection loop
         await data_loop.start()
-        
+
         logger.info("Edge Service started successfully")
     except Exception as e:
         logger.error(f"Failed to start Edge Service: {e}")
         raise
-    
+
     yield
-    
+
     # Shutdown
     logger.info("Shutting down Edge Service...")
     if _camera:
@@ -66,7 +69,7 @@ app = FastAPI(
     title=settings.api_title,
     version=settings.api_version,
     description="Smart Shelf Edge Service - Thin Edge Client with Virtual Sensors",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # Add CORS middleware
@@ -89,7 +92,7 @@ async def root():
         "service": settings.api_title,
         "version": settings.api_version,
         "sensor_mode": str(settings.sensor_mode),
-        "status": "running"
+        "status": "running",
     }
 
 
@@ -105,27 +108,26 @@ async def generate_video_frames():
     Yields frames in the format required for MJPEG streaming
     """
     global _camera
-    
+
     if not _camera:
         logger.error("Camera not initialized for video feed")
         return
-    
+
     try:
         while True:
             # Read frame from camera
             frame_data = await _camera.read()
-            
+
             if frame_data and frame_data.get("frame_data"):
-                # Get base64 image data
-                import base64
+
                 frame_bytes = base64.b64decode(frame_data["frame_data"])
-                
+
                 # Yield frame in MJPEG format
                 yield (
-                    b'--frame\r\n'
-                    b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n'
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n" + frame_bytes + b"\r\n"
                 )
-            
+
             # Control frame rate (approx 10 FPS for MJPEG stream)
             await asyncio.sleep(0.1)
     except asyncio.CancelledError:
@@ -141,16 +143,26 @@ async def video_feed():
     Returns multipart/x-mixed-replace stream for browser viewing
     """
     return StreamingResponse(
-        generate_video_frames(),
-        media_type="multipart/x-mixed-replace; boundary=frame"
+        generate_video_frames(), media_type="multipart/x-mixed-replace; boundary=frame"
     )
 
+def dev():
+    """Entry point for development (uv run dev)"""
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True
+    )
 
-if __name__ == "__main__":
-    import uvicorn
+def prod():
+    """Entry point for production (uv run prod)"""
     uvicorn.run(
         "app.main:app",
         host=settings.api_host,
         port=settings.api_port,
         reload=False
     )
+
+if __name__ == "__main__":
+    dev()

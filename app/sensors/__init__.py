@@ -1,6 +1,7 @@
 """
 Sensor package exports
 """
+
 from .base import SensorBase
 from .virtual_distance import VirtualDistanceSensor
 from .virtual_camera import VirtualCamera
@@ -15,5 +16,5 @@ __all__ = [
     "RealDistanceSensor",
     "RealCamera",
     "create_distance_sensor",
-    "create_camera"
+    "create_camera",
 ]

@@ -1,6 +1,7 @@
 """
 Sensor factory for creating appropriate sensor instances based on configuration
 """
+
 from config import settings, is_virtual_mode
 from .base import SensorBase
 from .virtual_distance import VirtualDistanceSensor
@@ -18,14 +19,14 @@ def create_distance_sensor() -> SensorBase:
         return VirtualDistanceSensor(
             min_distance=settings.virtual_distance_min,
             max_distance=settings.virtual_distance_max,
-            noise_std=settings.virtual_distance_noise
+            noise_std=settings.virtual_distance_noise,
         )
     else:
         # Real VL53L0X sensor for Raspberry Pi
         # Requires: adafruit-circuitpython-vl53l0x
         return RealDistanceSensor(
             measurement_timing_budget=200000,  # 200ms
-            name="distance"
+            name="distance",
         )
 
 
@@ -38,7 +39,7 @@ def create_camera() -> SensorBase:
         return VirtualCamera(
             width=settings.camera_width,
             height=settings.camera_height,
-            fps=settings.camera_fps
+            fps=settings.camera_fps,
         )
     else:
         # Real camera using OpenCV
@@ -48,5 +49,5 @@ def create_camera() -> SensorBase:
             height=settings.camera_height,
             camera_id=0,  # Default camera
             fps=settings.camera_fps,
-            name="camera"
+            name="camera",
         )

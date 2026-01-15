@@ -2,8 +2,10 @@
 Redis client wrapper for edge service
 Handles all Redis operations for data persistence and buffering
 """
+
 import json
 import logging
+import time
 from typing import Any, Dict, List, Optional
 import redis.asyncio as redis
 from config import settings
@@ -13,11 +15,11 @@ logger = logging.getLogger(__name__)
 
 class RedisClient:
     """Async Redis client for edge service"""
-    
+
     def __init__(self):
         self._client: Optional[redis.Redis] = None
         self._key_prefix = settings.redis_key_prefix
-    
+
     async def connect(self) -> bool:
         """
         Establish connection to Redis
@@ -31,26 +33,28 @@ class RedisClient:
                 password=settings.redis_password,
                 decode_responses=True,
                 socket_connect_timeout=5,
-                socket_keepalive=True
+                socket_keepalive=True,
             )
             # Test connection
             await self._client.ping()
-            logger.info(f"Connected to Redis at {settings.redis_host}:{settings.redis_port}")
+            logger.info(
+                f"Connected to Redis at {settings.redis_host}:{settings.redis_port}"
+            )
             return True
         except Exception as e:
             logger.error(f"Failed to connect to Redis: {e}")
             raise
-    
+
     async def close(self) -> None:
         """Close Redis connection"""
         if self._client:
             await self._client.aclose()
             logger.info("Redis connection closed")
-    
+
     def _make_key(self, key: str) -> str:
         """Add prefix to key"""
         return f"{self._key_prefix}{key}"
-    
+
     async def set_sensor_data(self, sensor_name: str, data: Dict[str, Any]) -> bool:
         """
         Store sensor reading with timestamp
@@ -66,7 +70,7 @@ class RedisClient:
         except Exception as e:
             logger.error(f"Failed to store sensor data: {e}")
             return False
-    
+
     async def get_sensor_data(self, sensor_name: str) -> Optional[Dict[str, Any]]:
         """
         Get latest sensor reading
@@ -81,43 +85,83 @@ class RedisClient:
         except Exception as e:
             logger.error(f"Failed to get sensor data: {e}")
             return None
-    
-    async def append_sensor_reading(self, sensor_name: str, data: Dict[str, Any], max_length: int = 1000) -> bool:
+
+    async def append_sensor_reading(
+        self, sensor_name: str, data: Dict[str, Any], max_length: int = 1000, ttl_seconds: int = 300
+    ) -> bool:
         """
-        Append sensor reading to time-series list
+        Append sensor reading to time-series sorted set
         Args:
             sensor_name: Name of the sensor
             data: Sensor data dictionary
-            max_length: Maximum list length (trimmed to this size)
+            max_length: Maximum number of readings to keep
+            ttl_seconds: Time to live in seconds (default: 300 = 5 minutes)
         Returns: True if successful
         """
         try:
             key = self._make_key(f"sensor:{sensor_name}:history")
-            # Add to list
-            await self._client.lpush(key, json.dumps(data))
-            # Trim to max length
-            await self._client.ltrim(key, 0, max_length - 1)
+            current_time = time.time()
+            
+            # Add data with current timestamp as score
+            await self._client.zadd(
+                key, 
+                {json.dumps(data): current_time}
+            )
+            
+            # Remove entries older than ttl_seconds
+            cutoff_time = current_time - ttl_seconds
+            await self._client.zremrangebyscore(key, '-inf', cutoff_time)
+            
+            # Also trim to max_length (keep newest entries)
+            count = await self._client.zcard(key)
+            if count > max_length:
+                await self._client.zremrangebyrank(key, 0, count - max_length - 1)
+            
             return True
         except Exception as e:
             logger.error(f"Failed to append sensor reading: {e}")
             return False
-    
-    async def get_sensor_history(self, sensor_name: str, limit: int = 100) -> List[Dict[str, Any]]:
+
+    async def get_sensor_history(
+        self, sensor_name: str, time_range_ms: int = 300000, ttl_seconds: int = 300
+    ) -> List[Dict[str, Any]]:
         """
-        Get sensor reading history
+        Get sensor reading history within time range (newest first)
         Args:
             sensor_name: Name of the sensor
-            limit: Maximum number of readings to return
-        Returns: List of sensor readings (newest first)
+            time_range_ms: Time range in milliseconds to look back (default: 300000 = 5 minutes)
+            ttl_seconds: Time to live in seconds for cleanup (default: 300 = 5 minutes)
+        Returns: List of sensor readings with timestamps
         """
         try:
             key = self._make_key(f"sensor:{sensor_name}:history")
-            data_list = await self._client.lrange(key, 0, limit - 1)
-            return [json.loads(d) for d in data_list]
+            current_time = time.time()
+            
+            # Remove expired entries first (based on TTL)
+            cutoff_time = current_time - ttl_seconds
+            await self._client.zremrangebyscore(key, '-inf', cutoff_time)
+            
+            # Calculate time range for query (convert ms to seconds)
+            time_range_seconds = time_range_ms / 1000.0
+            start_time = current_time - time_range_seconds
+            
+            # Get entries within time range with scores (timestamps)
+            data_with_scores = await self._client.zrevrangebyscore(
+                key, current_time, start_time, withscores=True
+            )
+            
+            # Parse and return with timestamps
+            result = []
+            for data_str, timestamp in data_with_scores:
+                reading = json.loads(data_str)
+                reading['redis_timestamp'] = timestamp
+                result.append(reading)
+            
+            return result
         except Exception as e:
             logger.error(f"Failed to get sensor history: {e}")
             return []
-    
+
     async def set_state(self, key: str, value: Any) -> bool:
         """
         Set application state
@@ -133,7 +177,7 @@ class RedisClient:
         except Exception as e:
             logger.error(f"Failed to set state: {e}")
             return False
-    
+
     async def get_state(self, key: str) -> Optional[Any]:
         """
         Get application state
@@ -148,7 +192,7 @@ class RedisClient:
         except Exception as e:
             logger.error(f"Failed to get state: {e}")
             return None
-    
+
     async def publish(self, channel: str, message: Dict[str, Any]) -> int:
         """
         Publish message to Redis pub/sub channel
@@ -164,7 +208,7 @@ class RedisClient:
         except Exception as e:
             logger.error(f"Failed to publish message: {e}")
             return 0
-    
+
     async def get_keys(self, pattern: str = "*") -> List[str]:
         """
         Get all keys matching pattern
