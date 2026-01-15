@@ -498,8 +498,8 @@ class TestLoopControlEndpoints:
             await client.post("/api/v1/loop/control", json={"action": "stop"})
 
             # Verify loop is stopped
-            # status = await client.get("/api/v1/status")
-            # initial_state = status.json()
+            status = await client.get("/api/v1/status")
+            initial_state = status.json()
 
             # Start the loop
             response = await client.post(
