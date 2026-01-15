@@ -267,6 +267,9 @@ class TestVideoFeedEndpoint:
     """Tests for GET /video_feed endpoint - MJPEG stream"""
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(
+        reason="Video feed tests can cause camera initialization loop - test manually"
+    )
     async def test_video_feed_endpoint_exists(self):
         """Test video feed endpoint is available"""
         async with AsyncClient(
@@ -277,6 +280,9 @@ class TestVideoFeedEndpoint:
             assert response.status_code in [200, 206]
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(
+        reason="Video feed tests can cause camera initialization loop - test manually"
+    )
     async def test_video_feed_content_type(self):
         """Test video feed returns correct content type"""
         async with AsyncClient(

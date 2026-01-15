@@ -8,7 +8,7 @@ import json
 import logging
 from typing import List
 from fastapi import APIRouter, HTTPException, Query
-from app.config import settings, SENSOR_MODE
+from app.config import get_settings, SENSOR_MODE
 from app.core import data_loop, redis_client, get_sensor_manager
 from .models import (
     HealthResponse,
@@ -26,6 +26,7 @@ from .models import (
 )
 
 logger = logging.getLogger(__name__)
+settings = get_settings()
 
 router = APIRouter()
 

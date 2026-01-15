@@ -2,12 +2,14 @@
 Sensor factory for creating appropriate sensor instances based on configuration
 """
 
-from app.config import settings, is_virtual_mode
+from app.config import get_settings, is_virtual_mode
 from .base import SensorBase
 from .virtual_distance import VirtualDistanceSensor
 from .virtual_camera import VirtualCamera
 from .real_distance import RealDistanceSensor
 from .real_camera import RealCamera
+
+settings = get_settings()
 
 
 def create_distance_sensor() -> SensorBase:

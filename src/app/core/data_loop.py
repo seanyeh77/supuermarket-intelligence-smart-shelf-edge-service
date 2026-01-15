@@ -7,11 +7,12 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Optional
-from app.config import settings
+from app.config import get_settings
 from app.sensors import create_distance_sensor, SensorBase
 from .redis_client import redis_client
 
 logger = logging.getLogger(__name__)
+settings = get_settings()
 
 
 class DataLoop:

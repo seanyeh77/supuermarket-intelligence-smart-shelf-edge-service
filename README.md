@@ -109,10 +109,10 @@ LOG_LEVEL=INFO
 # 啟動 Redis（需要另開終端）
 redis-server
 
-# 開發模式運行
+# 開發模式運行（啟用 API 文檔）
 uv run dev
 
-# 生產模式運行
+# 生產模式運行（禁用 API 文檔以增強安全性）
 uv run prod
 ```
 

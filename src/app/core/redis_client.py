@@ -8,9 +8,10 @@ import logging
 import time
 from typing import Any, Dict, List, Optional
 import redis.asyncio as redis
-from app.config import settings
+from app.config import get_settings
 
 logger = logging.getLogger(__name__)
+settings = get_settings()
 
 
 class RedisClient:

@@ -75,10 +75,6 @@ def get_settings() -> Settings:
     return _settings
 
 
-# Backward compatibility
-settings = get_settings()
-
-
 def is_virtual_mode() -> bool:
     """Check if running in virtual (mock) sensor mode"""
     return get_settings().sensor_mode == SensorMode.VIRTUAL
