@@ -23,7 +23,8 @@ dependencies = [
 [project.optional-dependencies]
 jetson = [
     "adafruit-blinka; sys_platform == 'linux' and platform_machine == 'aarch64'",
-    "adafruit-circuitpython-vl53l0x; sys_platform == 'linux' and platform_machine == 'aarch64'"
+    "adafruit-circuitpython-vl53l0x; sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "Jetson.GPIO"
 ]
 
 [dependency-groups]
