@@ -1,5 +1,14 @@
 FROM python:3.11-slim
 
+# 設定環境變數
+# PYTHONUNBUFFERED=1: 讓 Log 即時輸出
+# UV_PROJECT_ENVIRONMENT: 指定 venv 安裝位置 (避開 /app，避免被 Volume 覆蓋)
+# UV_COMPILE_BYTECODE=1: 安裝時自動編譯 .pyc，加快啟動
+ENV PYTHONUNBUFFERED=1 \
+    UV_PROJECT_ENVIRONMENT="/opt/venv" \
+    UV_COMPILE_BYTECODE=1 \
+    PATH="/opt/venv/bin:$PATH"
+
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
@@ -8,18 +17,14 @@ RUN apt-get update && apt-get install -y \
 
 RUN pip install --no-cache-dir uv
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 
-RUN uv sync
+RUN uv sync --frozen --no-install-project --extra jetson
 
-RUN uv pip install --no-cache-dir ".[jetson]"
-
-
-# 複製程式碼
 COPY . .
 
-# 開放 8000 port
+RUN uv sync --frozen --extra jetson
+
 EXPOSE 8000
 
-# 執行應用程式
 CMD ["uv", "run", "prod"]
