@@ -57,33 +57,47 @@ class Settings(BaseSettings):
     api_port: int = 8000
     api_title: str = "Smart Shelf Edge Service"
     api_version: str = "2.0.0"
+    api_docs_enabled: bool = True  # Enable/disable API documentation
 
     # Logging
     log_level: str = "INFO"
 
 
-# Global settings instance
-settings = Settings()
+# Global settings instance - will be initialized on first access
+_settings: Optional[Settings] = None
+
+
+def get_settings() -> Settings:
+    """Get or create settings instance"""
+    global _settings
+    if _settings is None:
+        _settings = Settings()
+    return _settings
+
+
+# Backward compatibility
+settings = get_settings()
 
 
 def is_virtual_mode() -> bool:
     """Check if running in virtual (mock) sensor mode"""
-    return settings.sensor_mode == SensorMode.VIRTUAL
+    return get_settings().sensor_mode == SensorMode.VIRTUAL
 
 
 def is_real_mode() -> bool:
     """Check if running in real hardware mode"""
-    return settings.sensor_mode == SensorMode.REAL
+    return get_settings().sensor_mode == SensorMode.REAL
 
 
 def get_redis_url() -> str:
     """Get Redis connection URL"""
-    if settings.redis_password:
-        return f"redis://:{settings.redis_password}@{settings.redis_host}:{settings.redis_port}/{settings.redis_db}"
-    return f"redis://{settings.redis_host}:{settings.redis_port}/{settings.redis_db}"
+    s = get_settings()
+    if s.redis_password:
+        return f"redis://:{s.redis_password}@{s.redis_host}:{s.redis_port}/{s.redis_db}"
+    return f"redis://{s.redis_host}:{s.redis_port}/{s.redis_db}"
 
 
 # Export commonly used values
-SENSOR_MODE = settings.sensor_mode
-READ_INTERVAL = settings.sensor_read_interval
+SENSOR_MODE = get_settings().sensor_mode
+READ_INTERVAL = get_settings().sensor_read_interval
 REDIS_URL = get_redis_url()

@@ -69,6 +69,10 @@ app = FastAPI(
     version=settings.api_version,
     description="Smart Shelf Edge Service - Thin Edge Client with Virtual Sensors",
     lifespan=lifespan,
+    # Disable docs in production
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
 
 # Add CORS middleware
@@ -168,15 +172,31 @@ async def video_feed():
 def dev():
     """Entry point for development (uv run dev)"""
     os.environ.setdefault("ENV_FILE", ".env.dev")
+    # Ensure API documentation is enabled in development
+    os.environ.setdefault("API_DOCS_ENABLED", "true")
 
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
 
 
 def prod():
-    """Entry point for production (uv run prod)"""
+    """
+    Entry point for production (uv run prod)
+    Sets environment variables before importing settings to disable API docs
+    """
+    # Must set environment variables BEFORE any imports that use settings
     os.environ.setdefault("ENV_FILE", ".env")
+    os.environ["API_DOCS_ENABLED"] = "false"
+    
+    # Import settings after environment is configured
+    # This import is local to ensure environment variables are set first
+    from app.config import get_settings
+    prod_settings = get_settings()
+    
     uvicorn.run(
-        "app.main:app", host=settings.api_host, port=settings.api_port, reload=False
+        "app.main:app",
+        host=prod_settings.api_host,
+        port=prod_settings.api_port,
+        reload=False
     )
 
 

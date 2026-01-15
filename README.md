@@ -135,10 +135,21 @@ docker-compose down
 
 ##  API 文檔
 
-啟動服務後，訪問以下地址查看完整的 API 文檔：
+### 開發環境
 
-- **Swagger UI**: http://localhost/docs
-- **ReDoc**: http://localhost/redoc
+啟動開發服務後（`uv run dev`），訪問以下地址查看完整的 API 文檔：
+
+- **Swagger UI**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+
+### 生產環境
+
+**注意**：為了安全，生產環境（`uv run prod`）默認禁用 API 文檔。如需在生產環境啟用文檔，請設置環境變量：
+
+```bash
+export API_DOCS_ENABLED=true
+uv run prod
+```
 
 ### 主要端點
 
