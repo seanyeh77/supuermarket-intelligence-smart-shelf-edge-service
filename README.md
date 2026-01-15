@@ -291,7 +291,7 @@ open htmlcov/index.html
 
 ```
 smart-shelf-edge-service/
-├── src/app/                    # 主應用程序代碼
+├── src/app/                   # 主應用程序代碼
 │   ├── main.py                # FastAPI 應用入口
 │   ├── config.py              # 配置管理
 │   ├── api/                   # API 路由和模型
