@@ -1,9 +1,5 @@
-FROM python:3.11-slim
+FROM nvcr.io/nvidia/l4t-base:r32.4.3
 
-# 設定環境變數
-# PYTHONUNBUFFERED=1: 讓 Log 即時輸出
-# UV_PROJECT_ENVIRONMENT: 指定 venv 安裝位置 (避開 /app，避免被 Volume 覆蓋)
-# UV_COMPILE_BYTECODE=1: 安裝時自動編譯 .pyc，加快啟動
 ENV PYTHONUNBUFFERED=1 \
     UV_PROJECT_ENVIRONMENT="/opt/venv" \
     UV_COMPILE_BYTECODE=1 \
