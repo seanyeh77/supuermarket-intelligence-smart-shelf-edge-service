@@ -22,14 +22,12 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: edge-service
+    privileged: true 
     expose:
       - "8000"
     environment:
-      - SENSOR_MODE=VIRTUAL  # Change to REAL for hardware sensors
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - SENSOR_READ_INTERVAL=0.333  # 3Hz (333ms)
-      - LOG_LEVEL=INFO
     depends_on:
       redis:
         condition: service_healthy

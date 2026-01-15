@@ -2,20 +2,24 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies
 RUN apt-get update && apt-get install -y \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements first for better caching
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir uv
 
-# Copy application code
+COPY pyproject.toml README.md ./
+
+RUN uv sync
+
+RUN uv pip install --no-cache-dir ".[jetson]"
+
+
+# 複製程式碼
 COPY . .
 
-# Expose the API port
+# 開放 8000 port
 EXPOSE 8000
 
-# Run the application
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 執行應用程式
+CMD ["uv", "run", "prod"]
