@@ -2,6 +2,7 @@
 Main FastAPI application for Edge Service
 """
 
+import os
 import logging
 import asyncio
 import base64
@@ -148,6 +149,8 @@ async def video_feed():
 
 def dev():
     """Entry point for development (uv run dev)"""
+    os.environ.setdefault("ENV_FILE", ".env.dev")
+    
     uvicorn.run(
         "app.main:app",
         host="0.0.0.0",
@@ -157,6 +160,7 @@ def dev():
 
 def prod():
     """Entry point for production (uv run prod)"""
+    os.environ.setdefault("ENV_FILE", ".env")
     uvicorn.run(
         "app.main:app",
         host=settings.api_host,

@@ -40,55 +40,79 @@ class VirtualCamera(SensorBase):
         Read simulated camera frame
         Returns: Dictionary with frame metadata (no actual image data by default)
         """
-        if not self._is_initialized:
-            raise RuntimeError(f"{self.name} is not initialized")
+        try:
+            if not self._is_initialized:
+                error_msg = f"{self.name} is not initialized"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
 
-        if not self._enabled:
-            raise RuntimeError(f"{self.name} is disabled")
+            if not self._enabled:
+                error_msg = f"{self.name} is disabled"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
 
-        self._frame_count += 1
+            self._frame_count += 1
 
-        # Return metadata only (no actual frame data to save memory)
-        # In a real implementation, this would include the actual frame
-        return {
-            "frame_id": self._frame_count,
-            "timestamp": time.time(),
-            "width": self.width,
-            "height": self.height,
-            "sensor": self.name,
-            "format": "RGB",
-            "has_frame": False,  # Set to True when actual frame is needed
-            "note": "Virtual camera - no actual image data",
-        }
+            # Update health on successful read
+            self._update_health_ok()
+
+            # Return metadata only (no actual frame data to save memory)
+            # In a real implementation, this would include the actual frame
+            return {
+                "frame_id": self._frame_count,
+                "timestamp": time.time(),
+                "width": self.width,
+                "height": self.height,
+                "sensor": self.name,
+                "format": "RGB",
+                "has_frame": False,  # Set to True when actual frame is needed
+                "note": "Virtual camera - no actual image data",
+            }
+        except Exception as e:
+            error_msg = str(e)
+            self._update_health_error(error_msg)
+            raise
 
     async def capture_frame(self) -> Dict[str, Any]:
         """
         Capture a single frame with dummy image data
         Returns: Dictionary with base64 encoded dummy image
         """
-        if not self._is_initialized:
-            raise RuntimeError(f"{self.name} is not initialized")
+        try:
+            if not self._is_initialized:
+                error_msg = f"{self.name} is not initialized"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
 
-        if not self._enabled:
-            raise RuntimeError(f"{self.name} is disabled")
+            if not self._enabled:
+                error_msg = f"{self.name} is disabled"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
 
-        self._frame_count += 1
+            self._frame_count += 1
 
-        # Create a minimal 1x1 pixel PNG (base64 encoded)
-        # This is just a placeholder - in production you might generate
-        # a proper test pattern or use a sample image
-        dummy_png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+            # Create a minimal 1x1 pixel PNG (base64 encoded)
+            # This is just a placeholder - in production you might generate
+            # a proper test pattern or use a sample image
+            dummy_png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
-        return {
-            "frame_id": self._frame_count,
-            "timestamp": time.time(),
-            "width": self.width,
-            "height": self.height,
-            "sensor": self.name,
-            "format": "PNG",
-            "has_frame": True,
-            "image_base64": dummy_png,
-        }
+            # Update health on successful capture
+            self._update_health_ok()
+
+            return {
+                "frame_id": self._frame_count,
+                "timestamp": time.time(),
+                "width": self.width,
+                "height": self.height,
+                "sensor": self.name,
+                "format": "PNG",
+                "has_frame": True,
+                "image_base64": dummy_png,
+            }
+        except Exception as e:
+            error_msg = str(e)
+            self._update_health_error(error_msg)
+            raise
 
     async def close(self) -> None:
         """Clean up camera resources"""
@@ -104,6 +128,9 @@ class VirtualCamera(SensorBase):
             "mode": "virtual",
             "enabled": self._enabled,
             "initialized": self._is_initialized,
+            "health_status": self._health_status,
+            "last_error": self._last_error,
+            "last_successful_read": self._last_successful_read,
             "resolution": {"width": self.width, "height": self.height},
             "fps": self.fps,
             "frame_count": self._frame_count,

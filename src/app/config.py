@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables"""
     
     model_config = SettingsConfigDict(
-        env_file="../../.env",
+        env_file=os.getenv("ENV_FILE", ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore"  # Ignore extra fields from .env
@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # Sensor Configuration
     sensor_mode: SensorMode = SensorMode.VIRTUAL
     sensor_read_interval: float = 0.333  # 3Hz (333ms)
-    
+
     # Redis Configuration
     redis_host: str = "localhost"
     redis_port: int = 6379

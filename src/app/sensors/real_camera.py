@@ -189,26 +189,20 @@ class RealCamera(SensorBase):
         import time
         import cv2
 
-        if not self._initialized:
-            return {
-                "success": False,
-                "timestamp": time.time(),
-                "sensor": self.name,
-                "error": "Camera not initialized",
-            }
-
-        if not self._enabled:
-            return {
-                "success": False,
-                "timestamp": time.time(),
-                "sensor": self.name,
-                "error": "Camera disabled",
-            }
-
-        frame = None
-        success = False
-
         try:
+            if not self._initialized:
+                error_msg = "Camera not initialized"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
+
+            if not self._enabled:
+                error_msg = "Camera disabled"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
+
+            frame = None
+            success = False
+
             if self._streaming_mode:
                 # Streaming mode: Camera stays open, read from it
                 if not self._camera.is_opened():
@@ -223,29 +217,24 @@ class RealCamera(SensorBase):
             else:
                 # On-demand mode: Open, capture, close (power saving)
                 if not self._camera.open():
-                    return {
-                        "success": False,
-                        "timestamp": time.time(),
-                        "sensor": self.name,
-                        "error": "Failed to open camera",
-                    }
+                    error_msg = "Failed to open camera"
+                    self._update_health_error(error_msg)
+                    raise RuntimeError(error_msg)
 
                 success, frame = self._camera.read_frame()
                 self._camera.close()  # Immediate close for power saving
 
             if not success or frame is None:
-                return {
-                    "success": False,
-                    "timestamp": time.time(),
-                    "sensor": self.name,
-                    "width": 0,
-                    "height": 0,
-                    "error": "Frame capture failed",
-                }
+                error_msg = "Frame capture failed"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
 
             # Encode frame as JPEG
             _, buffer = cv2.imencode(".jpg", frame)
             frame_base64 = base64.b64encode(buffer.tobytes()).decode("utf-8")
+
+            # Update health on successful read
+            self._update_health_ok()
 
             return {
                 "success": True,
@@ -260,13 +249,10 @@ class RealCamera(SensorBase):
             }
 
         except Exception as e:
+            error_msg = str(e)
+            self._update_health_error(error_msg)
             logger.error(f"Error reading camera: {e}")
-            return {
-                "success": False,
-                "timestamp": time.time(),
-                "sensor": self.name,
-                "error": str(e),
-            }
+            raise
 
     async def close(self) -> None:
         """Clean up camera resources"""
@@ -352,6 +338,9 @@ class RealCamera(SensorBase):
             "mode": "REAL",
             "enabled": self._enabled,
             "initialized": self._initialized,
+            "health_status": self._health_status,
+            "last_error": self._last_error,
+            "last_successful_read": self._last_successful_read,
             "streaming": self._streaming_mode,
             "width": self.width,
             "height": self.height,

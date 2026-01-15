@@ -103,10 +103,13 @@ async def list_sensors():
                 mode=info["mode"],
                 enabled=info["enabled"],
                 initialized=info["initialized"],
+                health_status=info.get("health_status", "UNKNOWN"),
+                last_error=info.get("last_error"),
+                last_successful_read=info.get("last_successful_read"),
                 metadata={
                     k: v
                     for k, v in info.items()
-                    if k not in ["name", "type", "mode", "enabled", "initialized"]
+                    if k not in ["name", "type", "mode", "enabled", "initialized", "health_status", "last_error", "last_successful_read"]
                 },
             )
         )
@@ -174,6 +177,22 @@ async def start_sensor():
         if not redis_client._client:
             raise HTTPException(status_code=503, detail="Redis not connected")
 
+        # Check if sensor is broken before attempting to enable
+        if data_loop._distance_sensor:
+            if data_loop._distance_sensor.is_broken():
+                raise HTTPException(
+                    status_code=400, 
+                    detail="Cannot start sensor: sensor is broken"
+                )
+            
+            # Also check if sensor is in ERROR state
+            if data_loop._distance_sensor.get_health_status() == "ERROR":
+                last_error = data_loop._distance_sensor.get_last_error()
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cannot start sensor: sensor is in ERROR state - {last_error}"
+                )
+
         config_key = "sensor:config"
         config_data = {"enabled": True}
 
@@ -182,7 +201,12 @@ async def start_sensor():
         
         # Also enable the sensor object itself
         if data_loop._distance_sensor:
-            await data_loop._distance_sensor.enable()
+            result = await data_loop._distance_sensor.enable()
+            if not result:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot enable sensor: sensor is broken"
+                )
         
         logger.info("Sensor enabled via /sensors/start")
 
@@ -210,6 +234,22 @@ async def stop_sensor():
         if not redis_client._client:
             raise HTTPException(status_code=503, detail="Redis not connected")
 
+        # Check if sensor is broken before attempting to disable
+        if data_loop._distance_sensor:
+            if data_loop._distance_sensor.is_broken():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot stop sensor: sensor is broken"
+                )
+            
+            # Also check if sensor is in ERROR state
+            if data_loop._distance_sensor.get_health_status() == "ERROR":
+                last_error = data_loop._distance_sensor.get_last_error()
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Cannot stop sensor: sensor is in ERROR state - {last_error}"
+                )
+
         config_key = "sensor:config"
         config_data = {"enabled": False}
 
@@ -218,7 +258,12 @@ async def stop_sensor():
         
         # Also disable the sensor object itself
         if data_loop._distance_sensor:
-            await data_loop._distance_sensor.disable()
+            result = await data_loop._distance_sensor.disable()
+            if not result:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot disable sensor: sensor is broken"
+                )
         
         logger.info("Sensor disabled via /sensors/stop")
 

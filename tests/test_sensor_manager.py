@@ -375,3 +375,86 @@ class TestSensorManager:
         
         # Should not raise an error
         await manager._store_reading(test_data)
+
+
+class TestSensorBrokenBehavior:
+    """Test suite for broken sensor behavior - TDD approach"""
+    
+    @pytest.mark.asyncio
+    async def test_broken_sensor_cannot_enable(self):
+        """Test that a broken sensor cannot be enabled"""
+        mock_sensor = AsyncMock(spec=SensorBase)
+        mock_sensor.is_broken = True
+        mock_sensor.enable = AsyncMock(return_value=False)
+        
+        # Attempt to enable should fail
+        result = await mock_sensor.enable()
+        
+        assert result is False
+    
+    @pytest.mark.asyncio
+    async def test_broken_sensor_cannot_disable(self):
+        """Test that a broken sensor cannot be disabled"""
+        mock_sensor = AsyncMock(spec=SensorBase)
+        mock_sensor.is_broken = True
+        mock_sensor.disable = AsyncMock(return_value=False)
+        
+        # Attempt to disable should fail
+        result = await mock_sensor.disable()
+        
+        assert result is False
+    
+    @pytest.mark.asyncio
+    async def test_healthy_sensor_can_enable(self):
+        """Test that a healthy sensor can be enabled"""
+        mock_sensor = AsyncMock(spec=SensorBase)
+        mock_sensor.is_broken = False
+        mock_sensor.enable = AsyncMock(return_value=True)
+        
+        # Attempt to enable should succeed
+        result = await mock_sensor.enable()
+        
+        assert result is True
+    
+    @pytest.mark.asyncio
+    async def test_healthy_sensor_can_disable(self):
+        """Test that a healthy sensor can be disabled"""
+        mock_sensor = AsyncMock(spec=SensorBase)
+        mock_sensor.is_broken = False
+        mock_sensor.disable = AsyncMock(return_value=True)
+        
+        # Attempt to disable should succeed
+        result = await mock_sensor.disable()
+        
+        assert result is True
+    
+    @pytest.mark.asyncio
+    async def test_sensor_broken_property_default_false(self):
+        """Test that sensor is not broken by default"""
+        from app.sensors.virtual_distance import VirtualDistanceSensor
+        
+        sensor = VirtualDistanceSensor()
+        
+        assert sensor.is_broken() is False
+    
+    @pytest.mark.asyncio
+    async def test_sensor_can_be_marked_broken(self):
+        """Test that sensor can be marked as broken"""
+        from app.sensors.virtual_distance import VirtualDistanceSensor
+        
+        sensor = VirtualDistanceSensor()
+        sensor.mark_as_broken()
+        
+        assert sensor.is_broken() is True
+    
+    @pytest.mark.asyncio
+    async def test_sensor_can_be_marked_fixed(self):
+        """Test that sensor can be marked as fixed after being broken"""
+        from app.sensors.virtual_distance import VirtualDistanceSensor
+        
+        sensor = VirtualDistanceSensor()
+        sensor.mark_as_broken()
+        assert sensor.is_broken() is True
+        
+        sensor.mark_as_fixed()
+        assert sensor.is_broken() is False

@@ -20,6 +20,12 @@ dependencies = [
     "uvicorn>=0.40.0",
 ]
 
+[project.optional-dependencies]
+jetson = [
+    "adafruit-blinka; sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "adafruit-circuitpython-vl53l0x; sys_platform == 'linux' and platform_machine == 'aarch64'"
+]
+
 [dependency-groups]
 dev = [
     "ptw>=1.0.1",

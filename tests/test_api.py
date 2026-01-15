@@ -1692,7 +1692,9 @@ class TestSensorControlSuccessPaths:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             # Mock sensor with enable method
             mock_sensor = AsyncMock()
-            mock_sensor.enable = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=False)
+            mock_sensor.get_health_status = MagicMock(return_value="OK")
+            mock_sensor.enable = AsyncMock(return_value=True)
             
             with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
                 with patch('app.api.routes.redis_client._client') as mock_redis:
@@ -1718,7 +1720,9 @@ class TestSensorControlSuccessPaths:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             # Mock sensor with disable method
             mock_sensor = AsyncMock()
-            mock_sensor.disable = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=False)
+            mock_sensor.get_health_status = MagicMock(return_value="OK")
+            mock_sensor.disable = AsyncMock(return_value=True)
             
             with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
                 with patch('app.api.routes.redis_client._client') as mock_redis:
@@ -2196,6 +2200,136 @@ class TestDistanceHistory:
                     assert response.status_code == 200
                     data = response.json()
                     assert data["count"] == 2
+
+
+class TestBrokenSensorAPI:
+    """Tests for broken sensor behavior in API endpoints - TDD approach"""
+    
+    @pytest.mark.asyncio
+    async def test_start_broken_sensor_fails(self):
+        """Test that starting a broken sensor returns an error"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Mock a broken sensor
+            mock_sensor = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=True)
+            mock_sensor.enable = AsyncMock(return_value=False)
+            
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client._client', AsyncMock()):
+                    response = await client.post("/api/v1/sensors/start")
+                    
+                    # Should return 400 Bad Request when sensor is broken
+                    assert response.status_code == 400
+                    data = response.json()
+                    assert "broken" in data["detail"].lower() or "cannot" in data["detail"].lower()
+    
+    @pytest.mark.asyncio
+    async def test_stop_broken_sensor_fails(self):
+        """Test that stopping a broken sensor returns an error"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Mock a broken sensor
+            mock_sensor = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=True)
+            mock_sensor.disable = AsyncMock(return_value=False)
+            
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client._client', AsyncMock()):
+                    response = await client.post("/api/v1/sensors/stop")
+                    
+                    # Should return 400 Bad Request when sensor is broken
+                    assert response.status_code == 400
+                    data = response.json()
+                    assert "broken" in data["detail"].lower() or "cannot" in data["detail"].lower()
+    
+    @pytest.mark.asyncio
+    async def test_start_healthy_sensor_succeeds(self):
+        """Test that starting a healthy sensor succeeds"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Mock a healthy sensor
+            mock_sensor = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=False)
+            mock_sensor.get_health_status = MagicMock(return_value="OK")
+            mock_sensor.enable = AsyncMock(return_value=True)
+            
+            mock_redis = AsyncMock()
+            mock_redis.set = AsyncMock()
+            
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client._client', mock_redis):
+                    response = await client.post("/api/v1/sensors/start")
+                    
+                    # Should succeed
+                    assert response.status_code == 200
+                    data = response.json()
+                    assert data["success"] is True
+                    assert data["sensor_enabled"] is True
+    
+    @pytest.mark.asyncio
+    async def test_stop_healthy_sensor_succeeds(self):
+        """Test that stopping a healthy sensor succeeds"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Mock a healthy sensor
+            mock_sensor = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=False)
+            mock_sensor.get_health_status = MagicMock(return_value="OK")
+            mock_sensor.disable = AsyncMock(return_value=True)
+            
+            mock_redis = AsyncMock()
+            mock_redis.set = AsyncMock()
+            
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client._client', mock_redis):
+                    response = await client.post("/api/v1/sensors/stop")
+                    
+                    # Should succeed
+                    assert response.status_code == 200
+                    data = response.json()
+                    assert data["success"] is True
+                    assert data["sensor_enabled"] is False
+    
+    @pytest.mark.asyncio
+    async def test_start_uninitialized_sensor_fails(self):
+        """Test that starting an uninitialized sensor (ERROR state) fails"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Mock an uninitialized sensor with ERROR status
+            mock_sensor = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=False)
+            mock_sensor.get_health_status = MagicMock(return_value="ERROR")
+            mock_sensor.enable = AsyncMock(return_value=True)
+            
+            mock_redis = AsyncMock()
+            mock_redis.set = AsyncMock()
+            
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client._client', mock_redis):
+                    response = await client.post("/api/v1/sensors/start")
+                    
+                    # Should return 400 when sensor has ERROR health status
+                    assert response.status_code == 400
+                    data = response.json()
+                    assert "error" in data["detail"].lower() or "cannot" in data["detail"].lower()
+    
+    @pytest.mark.asyncio
+    async def test_stop_uninitialized_sensor_fails(self):
+        """Test that stopping an uninitialized sensor (ERROR state) fails"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Mock an uninitialized sensor with ERROR status
+            mock_sensor = AsyncMock()
+            mock_sensor.is_broken = MagicMock(return_value=False)
+            mock_sensor.get_health_status = MagicMock(return_value="ERROR")
+            mock_sensor.disable = AsyncMock(return_value=True)
+            
+            mock_redis = AsyncMock()
+            mock_redis.set = AsyncMock()
+            
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client._client', mock_redis):
+                    response = await client.post("/api/v1/sensors/stop")
+                    
+                    # Should return 400 when sensor has ERROR health status  
+                    assert response.status_code == 400
+                    data = response.json()
+                    assert "error" in data["detail"].lower() or "cannot" in data["detail"].lower()
 
 
 

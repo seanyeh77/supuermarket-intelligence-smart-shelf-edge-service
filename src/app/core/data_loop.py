@@ -126,6 +126,8 @@ class DataLoop:
             except Exception as e:
                 self._error_count += 1
                 logger.error(f"Error in data loop (error #{self._error_count}): {e}")
+                # Note: Sensor health is already updated by the sensor's read() method
+                # Continue running the loop even if sensor fails
 
             # Wait for next interval
             await asyncio.sleep(self._read_interval)

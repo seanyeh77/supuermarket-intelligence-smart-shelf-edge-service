@@ -5,6 +5,15 @@ Pydantic models for API request/response schemas
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
 from datetime import datetime
+from enum import Enum
+
+
+class HealthStatus(str, Enum):
+    """Health status enumeration for sensors"""
+    OK = "OK"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+    UNKNOWN = "UNKNOWN"
 
 
 # Status & Health Models
@@ -38,6 +47,9 @@ class SensorInfo(BaseModel):
     mode: str
     enabled: bool
     initialized: bool
+    health_status: HealthStatus = HealthStatus.UNKNOWN
+    last_error: Optional[str] = None
+    last_successful_read: Optional[float] = None
     metadata: Optional[Dict[str, Any]] = None
 
 

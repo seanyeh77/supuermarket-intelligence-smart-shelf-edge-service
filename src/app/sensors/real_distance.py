@@ -85,33 +85,27 @@ class RealDistanceSensor(SensorBase):
         """
         import time
 
-        if not self._initialized or self._sensor is None:
-            return {
-                "distance_mm": None,
-                "timestamp": time.time(),
-                "sensor": self.name,
-                "error": "Sensor not initialized",
-            }
-
-        if not self._enabled:
-            return {
-                "distance_mm": None,
-                "timestamp": time.time(),
-                "sensor": self.name,
-                "error": "Sensor disabled",
-            }
-
         try:
+            if not self._initialized or self._sensor is None:
+                error_msg = "Sensor not initialized"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
+
+            if not self._enabled:
+                error_msg = "Sensor disabled"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
+
             # Read distance from sensor
             distance = self._sensor.range
 
             if distance is None or distance <= 0:
-                return {
-                    "distance_mm": None,
-                    "timestamp": time.time(),
-                    "sensor": self.name,
-                    "error": "Invalid reading",
-                }
+                error_msg = "Invalid reading"
+                self._update_health_error(error_msg)
+                raise RuntimeError(error_msg)
+
+            # Update health on successful read
+            self._update_health_ok()
 
             return {
                 "distance_mm": float(distance),
@@ -121,13 +115,10 @@ class RealDistanceSensor(SensorBase):
             }
 
         except Exception as e:
+            error_msg = str(e)
+            self._update_health_error(error_msg)
             logger.error(f"Error reading VL53L0X sensor: {e}")
-            return {
-                "distance_mm": None,
-                "timestamp": time.time(),
-                "sensor": self.name,
-                "error": str(e),
-            }
+            raise
 
     async def close(self) -> None:
         """
@@ -155,6 +146,9 @@ class RealDistanceSensor(SensorBase):
             "mode": "REAL",
             "enabled": self._enabled,
             "initialized": self._initialized,
+            "health_status": self._health_status,
+            "last_error": self._last_error,
+            "last_successful_read": self._last_successful_read,
             "measurement_timing_budget": self._measurement_timing_budget,
             "range": "30-1000mm (typical)",
             "accuracy": "±3%",
