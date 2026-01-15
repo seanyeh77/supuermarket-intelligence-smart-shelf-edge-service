@@ -4,12 +4,12 @@ Pydantic models for API request/response schemas
 
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field
-from datetime import datetime
 from enum import Enum
 
 
 class HealthStatus(str, Enum):
     """Health status enumeration for sensors"""
+
     OK = "OK"
     WARNING = "WARNING"
     ERROR = "ERROR"

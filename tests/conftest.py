@@ -1,7 +1,7 @@
 """
 Pytest configuration and fixtures
 """
-import pytest
+
 import pytest_asyncio
 from typing import AsyncGenerator
 from app.core.redis_client import RedisClient

@@ -2,7 +2,6 @@
 API package exports
 """
 
-from .routes import router
-from .models import *
+from .routes import router as router
 
 __all__ = ["router"]

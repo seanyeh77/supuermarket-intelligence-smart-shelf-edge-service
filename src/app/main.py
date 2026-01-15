@@ -120,7 +120,6 @@ async def generate_video_frames():
             frame_data = await _camera.read()
 
             if frame_data and frame_data.get("frame_data"):
-
                 frame_bytes = base64.b64decode(frame_data["frame_data"])
 
                 # Yield frame in MJPEG format
@@ -147,26 +146,21 @@ async def video_feed():
         generate_video_frames(), media_type="multipart/x-mixed-replace; boundary=frame"
     )
 
+
 def dev():
     """Entry point for development (uv run dev)"""
     os.environ.setdefault("ENV_FILE", ".env.dev")
-    
-    uvicorn.run(
-        "app.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=True
-    )
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+
 
 def prod():
     """Entry point for production (uv run prod)"""
     os.environ.setdefault("ENV_FILE", ".env")
     uvicorn.run(
-        "app.main:app",
-        host=settings.api_host,
-        port=settings.api_port,
-        reload=False
+        "app.main:app", host=settings.api_host, port=settings.api_port, reload=False
     )
+
 
 if __name__ == "__main__":
     dev()

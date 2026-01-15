@@ -4,7 +4,6 @@ Hardware implementation using OpenCV
 """
 
 import logging
-import asyncio
 import base64
 from typing import Dict, Any, Optional, TYPE_CHECKING
 import threading

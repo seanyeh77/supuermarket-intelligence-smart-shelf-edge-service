@@ -87,7 +87,11 @@ class RedisClient:
             return None
 
     async def append_sensor_reading(
-        self, sensor_name: str, data: Dict[str, Any], max_length: int = 1000, ttl_seconds: int = 300
+        self,
+        sensor_name: str,
+        data: Dict[str, Any],
+        max_length: int = 1000,
+        ttl_seconds: int = 300,
     ) -> bool:
         """
         Append sensor reading to time-series sorted set
@@ -101,22 +105,19 @@ class RedisClient:
         try:
             key = self._make_key(f"sensor:{sensor_name}:history")
             current_time = time.time()
-            
+
             # Add data with current timestamp as score
-            await self._client.zadd(
-                key, 
-                {json.dumps(data): current_time}
-            )
-            
+            await self._client.zadd(key, {json.dumps(data): current_time})
+
             # Remove entries older than ttl_seconds
             cutoff_time = current_time - ttl_seconds
-            await self._client.zremrangebyscore(key, '-inf', cutoff_time)
-            
+            await self._client.zremrangebyscore(key, "-inf", cutoff_time)
+
             # Also trim to max_length (keep newest entries)
             count = await self._client.zcard(key)
             if count > max_length:
                 await self._client.zremrangebyrank(key, 0, count - max_length - 1)
-            
+
             return True
         except Exception as e:
             logger.error(f"Failed to append sensor reading: {e}")
@@ -136,27 +137,27 @@ class RedisClient:
         try:
             key = self._make_key(f"sensor:{sensor_name}:history")
             current_time = time.time()
-            
+
             # Remove expired entries first (based on TTL)
             cutoff_time = current_time - ttl_seconds
-            await self._client.zremrangebyscore(key, '-inf', cutoff_time)
-            
+            await self._client.zremrangebyscore(key, "-inf", cutoff_time)
+
             # Calculate time range for query (convert ms to seconds)
             time_range_seconds = time_range_ms / 1000.0
             start_time = current_time - time_range_seconds
-            
+
             # Get entries within time range with scores (timestamps)
             data_with_scores = await self._client.zrevrangebyscore(
                 key, current_time, start_time, withscores=True
             )
-            
+
             # Parse and return with timestamps
             result = []
             for data_str, timestamp in data_with_scores:
                 reading = json.loads(data_str)
-                reading['redis_timestamp'] = timestamp
+                reading["redis_timestamp"] = timestamp
                 result.append(reading)
-            
+
             return result
         except Exception as e:
             logger.error(f"Failed to get sensor history: {e}")

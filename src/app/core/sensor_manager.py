@@ -6,7 +6,6 @@ Implements 3Hz sensor reading and Redis storage
 import asyncio
 import json
 import logging
-import time
 from typing import Optional, Dict, Any
 from redis.asyncio.client import Redis as AsyncRedis
 from app.sensors import create_distance_sensor, SensorBase

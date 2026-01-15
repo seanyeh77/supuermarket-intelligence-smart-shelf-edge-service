@@ -5,8 +5,7 @@ Generates dummy image data for testing without hardware
 
 import asyncio
 import time
-import base64
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from .base import SensorBase
 
 
