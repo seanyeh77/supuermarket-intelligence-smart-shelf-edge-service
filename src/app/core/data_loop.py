@@ -5,9 +5,9 @@ Implements 3Hz (333ms) sensor reading loop
 
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
-from config import settings
+from app.config import settings
 from app.sensors import create_distance_sensor, SensorBase
 from .redis_client import redis_client
 
@@ -59,7 +59,7 @@ class DataLoop:
             "loop_status",
             {
                 "running": True,
-                "started_at": datetime.utcnow().isoformat(),
+                "started_at": datetime.now(timezone.utc).isoformat(),
                 "interval_s": self._read_interval,
             },
         )
@@ -86,7 +86,7 @@ class DataLoop:
             "loop_status",
             {
                 "running": False,
-                "stopped_at": datetime.utcnow().isoformat(),
+                "stopped_at": datetime.now(timezone.utc).isoformat(),
                 "total_reads": self._read_count,
                 "total_errors": self._error_count,
             },

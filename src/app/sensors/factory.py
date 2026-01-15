@@ -2,7 +2,7 @@
 Sensor factory for creating appropriate sensor instances based on configuration
 """
 
-from config import settings, is_virtual_mode
+from app.config import settings, is_virtual_mode
 from .base import SensorBase
 from .virtual_distance import VirtualDistanceSensor
 from .virtual_camera import VirtualCamera

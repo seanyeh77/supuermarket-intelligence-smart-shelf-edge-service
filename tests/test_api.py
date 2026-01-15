@@ -648,8 +648,8 @@ class TestDistanceSensorEndpoints:
     async def test_distance_sensor_history_structure(self):
         """Test retrieving distance sensor history with correct structure"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.get("/api/v1/sensors/distance/history?limit=10")
-            
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
+
             # Should return history from Redis
             if response.status_code == 200:
                 data = response.json()
@@ -668,17 +668,24 @@ class TestDistanceSensorEndpoints:
                 assert response.status_code == 503
     
     @pytest.mark.asyncio
-    async def test_distance_sensor_history_limit_parameter(self):
-        """Test that history limit parameter is respected"""
+    async def test_distance_sensor_history_time_range_parameter(self):
+        """Test that history time_range_ms parameter is respected"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            # Request with specific limit
-            response = await client.get("/api/v1/sensors/distance/history?limit=5")
-            
+            # Request with specific time range (1000ms = 1 second)
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=1000")
+
             if response.status_code == 200:
                 data = response.json()
-                if "readings" in data and data["readings"]:
-                    # Should return at most 5 readings
-                    assert len(data["readings"]) <= 5, "Should respect limit parameter"
+                assert "readings" in data
+                assert isinstance(data["readings"], list)
+                # Verify time range is respected by checking timestamps
+                if data["readings"]:
+                    import time
+                    current_time = time.time()
+                    for reading in data["readings"]:
+                        if "redis_timestamp" in reading:
+                            # All readings should be within 1 second (plus some margin for test execution)
+                            assert reading["redis_timestamp"] >= current_time - 2.0
             else:
                 # Acceptable if sensor not initialized or no data
                 assert response.status_code in [404, 503]
@@ -706,7 +713,7 @@ class TestDistanceSensorEndpoints:
                 latest_response = await client.get("/api/v1/sensors/distance/latest")
                 assert latest_response.status_code in [200, 404, 503]
                 
-                history_response = await client.get("/api/v1/sensors/distance/history?limit=10")
+                history_response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
                 assert history_response.status_code in [200, 404, 503]
 
 
@@ -799,7 +806,7 @@ class TestErrorHandling:
     async def test_get_distance_history_when_no_data(self):
         """Test getting distance history when no data exists"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.get("/api/v1/sensors/distance/history?limit=10")
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
             # Should handle gracefully
             assert response.status_code in [200, 503]
             
@@ -809,30 +816,30 @@ class TestErrorHandling:
                 assert isinstance(data["readings"], list)
     
     @pytest.mark.asyncio
-    async def test_distance_history_with_invalid_limit(self):
-        """Test distance history with invalid limit parameter"""
+    async def test_distance_history_with_invalid_time_range(self):
+        """Test distance history with invalid time_range_ms parameter"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            # Test limit too small
-            response = await client.get("/api/v1/sensors/distance/history?limit=0")
+            # Test time_range_ms too small (below 500ms)
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=100")
             assert response.status_code == 422  # Validation error
             
-            # Test limit too large
-            response = await client.get("/api/v1/sensors/distance/history?limit=2000")
+            # Test time_range_ms too large (above 300000ms = 5 minutes)
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=500000")
             assert response.status_code == 422  # Validation error
     
     @pytest.mark.asyncio
-    async def test_distance_history_with_valid_limit_range(self):
-        """Test distance history with valid limit values"""
+    async def test_distance_history_with_valid_time_range(self):
+        """Test distance history with valid time_range_ms values"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            # Test minimum valid limit
-            response = await client.get("/api/v1/sensors/distance/history?limit=1")
+            # Test minimum valid time_range_ms (500ms)
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=500")
             assert response.status_code in [200, 503]
             
-            # Test maximum valid limit
-            response = await client.get("/api/v1/sensors/distance/history?limit=1000")
+            # Test maximum valid time_range_ms (300000ms)
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=300000")
             assert response.status_code in [200, 503]
             
-            # Test default limit (no parameter)
+            # Test default time_range_ms (no parameter, defaults to 1000ms)
             response = await client.get("/api/v1/sensors/distance/history")
             assert response.status_code in [200, 503]
     
@@ -1013,7 +1020,7 @@ class TestExceptionHandling:
         """Test distance history endpoint handles exceptions"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             with patch('app.api.routes.redis_client.get_sensor_history', side_effect=Exception("Redis error")):
-                response = await client.get("/api/v1/sensors/distance/history?limit=10")
+                response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
                 # Should return 500 error
                 assert response.status_code in [500, 503]
     
@@ -1097,7 +1104,7 @@ class TestSensorNotInitialized:
         """Test distance history when distance sensor is not initialized"""
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             with patch('app.api.routes.data_loop._distance_sensor', None):
-                response = await client.get("/api/v1/sensors/distance/history?limit=10")
+                response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
                 # Should return 503 error
                 assert response.status_code == 503
                 
@@ -1653,15 +1660,18 @@ class TestDistanceSensorSuccessPaths:
             mock_sensor = MagicMock()
             mock_sensor.name = "test_distance"
             
+            import time
+            current_time = time.time()
+
             mock_readings = [
-                {"timestamp": 1234567890.0, "distance_mm": 500.0},
-                {"timestamp": 1234567891.0, "distance_mm": 505.0},
-                {"timestamp": 1234567892.0, "distance_mm": 510.0},
+                {"timestamp": current_time - 0.5, "distance_mm": 500.0, "redis_timestamp": current_time - 0.5},
+                {"timestamp": current_time - 0.3, "distance_mm": 505.0, "redis_timestamp": current_time - 0.3},
+                {"timestamp": current_time - 0.1, "distance_mm": 510.0, "redis_timestamp": current_time - 0.1},
             ]
             
             with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
-                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=mock_readings)):
-                    response = await client.get("/api/v1/sensors/distance/history?limit=10")
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=mock_readings)) as mock_get_history:
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=1000")
                     assert response.status_code == 200
                     
                     data = response.json()
@@ -1669,6 +1679,8 @@ class TestDistanceSensorSuccessPaths:
                     assert data["count"] == 3
                     assert len(data["readings"]) == 3
                     assert data["readings"][0]["distance_mm"] == 500.0
+                    # Verify Redis was called with correct time_range_ms
+                    mock_get_history.assert_called_once_with("test_distance", time_range_ms=1000)
 
 
 class TestSensorControlSuccessPaths:
@@ -1892,10 +1904,298 @@ class TestDistanceSensorExceptionPaths:
             
             with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
                 with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(side_effect=RuntimeError("Redis connection lost"))):
-                    response = await client.get("/api/v1/sensors/distance/history?limit=10")
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
                     # Should return 500 for general exceptions
                     assert response.status_code == 500
                     
                     data = response.json()
                     assert "detail" in data
                     assert "Redis connection lost" in data["detail"]
+
+
+class TestDistanceHistory:
+    """Comprehensive tests for distance sensor history endpoint"""
+
+    @pytest.mark.asyncio
+    async def test_success_with_readings_within_time_range(self):
+        """Test successful response with readings within specified time range"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            import time
+            current_time = time.time()
+
+            # Create mock readings within 2 second time range
+            mock_readings = [
+                {"timestamp": current_time - 0.1, "distance_mm": 100.0, "redis_timestamp": current_time - 0.1},
+                {"timestamp": current_time - 0.5, "distance_mm": 150.0, "redis_timestamp": current_time - 0.5},
+                {"timestamp": current_time - 1.0, "distance_mm": 200.0, "redis_timestamp": current_time - 1.0},
+                {"timestamp": current_time - 1.5, "distance_mm": 250.0, "redis_timestamp": current_time - 1.5},
+            ]
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=mock_readings)) as mock_get_history:
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=2000")
+
+                    assert response.status_code == 200
+                    data = response.json()
+
+                    # Verify response structure
+                    assert data["sensor_name"] == "distance_sensor_1"
+                    assert data["count"] == 4
+                    assert len(data["readings"]) == 4
+
+                    # Verify readings data
+                    assert data["readings"][0]["distance_mm"] == 100.0
+                    assert data["readings"][3]["distance_mm"] == 250.0
+
+                    # Verify Redis was called with correct parameters
+                    mock_get_history.assert_called_once_with("distance_sensor_1", time_range_ms=2000)
+
+    @pytest.mark.asyncio
+    async def test_success_with_empty_readings(self):
+        """Test successful response when no readings available"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=[])):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
+
+                    assert response.status_code == 200
+                    data = response.json()
+
+                    assert data["sensor_name"] == "distance_sensor_1"
+                    assert data["count"] == 0
+                    assert data["readings"] == []
+
+    @pytest.mark.asyncio
+    async def test_default_time_range_parameter(self):
+        """Test using default time_range_ms when not specified"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=[])) as mock_get_history:
+                    response = await client.get("/api/v1/sensors/distance/history")
+
+                    assert response.status_code == 200
+                    # Should use default 1000ms
+                    mock_get_history.assert_called_once_with("distance_sensor_1", time_range_ms=1000)
+
+    @pytest.mark.asyncio
+    async def test_minimum_valid_time_range(self):
+        """Test minimum valid time_range_ms value (500ms)"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=[])) as mock_get_history:
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=500")
+
+                    assert response.status_code == 200
+                    mock_get_history.assert_called_once_with("distance_sensor_1", time_range_ms=500)
+
+    @pytest.mark.asyncio
+    async def test_maximum_valid_time_range(self):
+        """Test maximum valid time_range_ms value (300000ms = 5 minutes)"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=[])) as mock_get_history:
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=300000")
+
+                    assert response.status_code == 200
+                    mock_get_history.assert_called_once_with("distance_sensor_1", time_range_ms=300000)
+
+    @pytest.mark.asyncio
+    async def test_time_range_below_minimum(self):
+        """Test validation error when time_range_ms is below minimum (< 500ms)"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=100")
+            assert response.status_code == 422
+
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=0")
+            assert response.status_code == 422
+
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=-100")
+            assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_time_range_above_maximum(self):
+        """Test validation error when time_range_ms exceeds maximum (> 300000ms)"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=300001")
+            assert response.status_code == 422
+
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=500000")
+            assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_invalid_time_range_type(self):
+        """Test validation error when time_range_ms is not a valid integer"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=invalid")
+            assert response.status_code == 422
+
+            response = await client.get("/api/v1/sensors/distance/history?time_range_ms=1.5")
+            assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_sensor_not_initialized(self):
+        """Test error response when distance sensor is not initialized"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            with patch('app.api.routes.data_loop._distance_sensor', None):
+                response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
+
+                assert response.status_code == 503
+                data = response.json()
+                assert "detail" in data
+                assert "not initialized" in data["detail"].lower()
+
+    @pytest.mark.asyncio
+    async def test_redis_exception_handling(self):
+        """Test handling of Redis exceptions"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history',
+                          AsyncMock(side_effect=RuntimeError("Redis connection failed"))):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
+
+                    assert response.status_code == 500
+                    data = response.json()
+                    assert "detail" in data
+                    assert "Redis connection failed" in data["detail"]
+
+    @pytest.mark.asyncio
+    async def test_http_exception_propagation(self):
+        """Test that HTTPException is properly propagated"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            from fastapi import HTTPException
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history',
+                          AsyncMock(side_effect=HTTPException(status_code=503, detail="Service temporarily unavailable"))):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=5000")
+
+                    assert response.status_code == 503
+                    data = response.json()
+                    assert "Service temporarily unavailable" in data["detail"]
+
+    @pytest.mark.asyncio
+    async def test_response_schema_validation(self):
+        """Test that response matches SensorHistoryResponse schema"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "test_sensor"
+
+            import time
+            current_time = time.time()
+
+            mock_readings = [
+                {"timestamp": current_time, "distance_mm": 123.45, "redis_timestamp": current_time},
+            ]
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=mock_readings)):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=1000")
+
+                    assert response.status_code == 200
+                    data = response.json()
+
+                    # Verify required fields
+                    assert "sensor_name" in data
+                    assert "count" in data
+                    assert "readings" in data
+
+                    # Verify field types
+                    assert isinstance(data["sensor_name"], str)
+                    assert isinstance(data["count"], int)
+                    assert isinstance(data["readings"], list)
+
+                    # Verify reading structure if present
+                    if data["readings"]:
+                        reading = data["readings"][0]
+                        assert "timestamp" in reading
+                        assert "distance_mm" in reading
+
+    @pytest.mark.asyncio
+    async def test_multiple_readings_order(self):
+        """Test that multiple readings are returned in correct order (newest first from Redis)"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            import time
+            current_time = time.time()
+
+            # Redis returns newest first (from zrevrangebyscore)
+            mock_readings = [
+                {"timestamp": current_time - 0.1, "distance_mm": 100.0, "redis_timestamp": current_time - 0.1},
+                {"timestamp": current_time - 0.5, "distance_mm": 200.0, "redis_timestamp": current_time - 0.5},
+                {"timestamp": current_time - 1.0, "distance_mm": 300.0, "redis_timestamp": current_time - 1.0},
+            ]
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=mock_readings)):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=2000")
+
+                    assert response.status_code == 200
+                    data = response.json()
+
+                    # Verify readings are in order (newest first)
+                    assert len(data["readings"]) == 3
+                    assert data["readings"][0]["distance_mm"] == 100.0  # newest
+                    assert data["readings"][1]["distance_mm"] == 200.0
+                    assert data["readings"][2]["distance_mm"] == 300.0  # oldest
+
+    @pytest.mark.asyncio
+    async def test_different_time_ranges_return_different_data(self):
+        """Test that different time ranges can return different amounts of data"""
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            mock_sensor = MagicMock()
+            mock_sensor.name = "distance_sensor_1"
+
+            import time
+            current_time = time.time()
+
+            # Data for short time range (1 second)
+            short_readings = [
+                {"timestamp": current_time - 0.5, "distance_mm": 100.0, "redis_timestamp": current_time - 0.5},
+            ]
+
+            # Data for long time range (10 seconds)
+            long_readings = [
+                {"timestamp": current_time - 0.5, "distance_mm": 100.0, "redis_timestamp": current_time - 0.5},
+                {"timestamp": current_time - 5.0, "distance_mm": 200.0, "redis_timestamp": current_time - 5.0},
+            ]
+
+            with patch('app.api.routes.data_loop._distance_sensor', mock_sensor):
+                # Test short time range
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=short_readings)):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=1000")
+                    assert response.status_code == 200
+                    data = response.json()
+                    assert data["count"] == 1
+
+                # Test longer time range
+                with patch('app.api.routes.redis_client.get_sensor_history', AsyncMock(return_value=long_readings)):
+                    response = await client.get("/api/v1/sensors/distance/history?time_range_ms=10000")
+                    assert response.status_code == 200
+                    data = response.json()
+                    assert data["count"] == 2
+
+
+

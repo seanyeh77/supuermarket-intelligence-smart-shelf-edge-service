@@ -6,28 +6,23 @@ Updated to support Thin Edge architecture with SensorManager
 import time
 import json
 import logging
-import asyncio
 from typing import List
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import StreamingResponse
-from config import settings, SENSOR_MODE
+from app.config import settings, SENSOR_MODE
 from app.core import data_loop, redis_client, get_sensor_manager
 from app.sensors import create_distance_sensor, create_camera
 from .models import (
     HealthResponse,
     SystemStatus,
     SensorInfo,
-    SensorReading,
     DistanceReading,
     SensorHistoryResponse,
     LoopControlRequest,
     LoopControlResponse,
-    LoopConfig,
     ConfigUpdateRequest,
     ConfigUpdateResponse,
     RedisConfigResponse,
     SensorControlResponse,
-    ErrorResponse,
 )
 
 logger = logging.getLogger(__name__)
