@@ -187,38 +187,53 @@ def _get_or_create_app():
     """Get existing app or create new one based on environment"""
     global _app
     if _app is None:
-        _app = create_app()
+        # Only create app if ENV_FILE is already set (for uvicorn auto-reload)
+        # Otherwise, wait for dev() or prod() to set it first
+        if os.getenv("ENV_FILE"):
+            _app = create_app()
     return _app
 
 
-app = _get_or_create_app()
+# Lazy initialization - only create if ENV_FILE is set
+app = _get_or_create_app() if os.getenv("ENV_FILE") else None
 
 
 def dev():
     """Entry point for development (uv run dev)"""
-    os.environ.setdefault("ENV_FILE", ".env.dev")
+    # Set environment variables BEFORE importing config
+    os.environ["ENV_FILE"] = ".env.dev"
     os.environ.setdefault("API_DOCS_ENABLED", "true")
 
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    import app.config
 
+    # Reset settings to force reload with new ENV_FILE
+    app.config._settings = None
+
+    global _app
+    _app = None
+    development_app = create_app()
+
+    from app.config import get_settings
+
+    settings = get_settings()
+
+    uvicorn.run(
+        development_app, host=settings.api_host, port=settings.api_port, reload=False
+    )
 
 def prod():
     """Entry point for production (uv run prod)"""
-    # Set environment variables BEFORE creating app
     os.environ.setdefault("ENV_FILE", ".env")
     os.environ["API_DOCS_ENABLED"] = "false"
 
-    # Clear cached settings to force reload
     import app.config
 
     app.config._settings = None
 
-    # Create fresh app instance with production settings
     global _app
-    _app = None  # Clear cache
+    _app = None
     production_app = create_app()
 
-    # Get settings for server configuration
     from app.config import get_settings
 
     settings = get_settings()
