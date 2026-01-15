@@ -497,9 +497,9 @@ class TestLoopControlEndpoints:
             # Stop first to ensure clean state
             await client.post("/api/v1/loop/control", json={"action": "stop"})
 
-            # Verify loop is stopped
-            status = await client.get("/api/v1/status")
-            initial_state = status.json()
+            # # Verify loop is stopped
+            # status = await client.get("/api/v1/status")
+            # initial_state = status.json()
 
             # Start the loop
             response = await client.post(
@@ -2811,3 +2811,98 @@ class TestBrokenSensorAPI:
                         "error" in data["detail"].lower()
                         or "cannot" in data["detail"].lower()
                     )
+
+
+class TestCameraImageEndpoint:
+    """Tests for camera image capture endpoint - GET /api/v1/camera/capture"""
+
+    @pytest.mark.asyncio
+    async def test_camera_capture_success(self):
+        """Test successful camera image capture"""
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            # Mock camera sensor
+            mock_camera = AsyncMock()
+            mock_camera.name = "camera"
+            mock_camera.initialize = AsyncMock(return_value=True)
+            mock_camera.enable = AsyncMock()
+            mock_camera.close = AsyncMock()
+            mock_camera.read = AsyncMock(
+                return_value={
+                    "frame_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                    "width": 640,
+                    "height": 480,
+                    "timestamp": 1234567890.123,
+                    "frame_count": 42,
+                }
+            )
+
+            with patch("app.sensors.create_camera", return_value=mock_camera):
+                response = await client.get("/api/v1/camera/capture")
+
+                assert response.status_code == 200
+                data = response.json()
+                assert "image" in data
+                assert "width" in data
+                assert "height" in data
+                assert "timestamp" in data
+                assert data["image"].startswith("iVBORw0KGgo")  # PNG header in base64
+
+                # Verify camera was closed after use
+                mock_camera.close.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_camera_capture_initialization_failed(self):
+        """Test camera capture when camera initialization fails"""
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            mock_camera = AsyncMock()
+            mock_camera.initialize = AsyncMock(return_value=False)
+            mock_camera.close = AsyncMock()
+
+            with patch("app.sensors.create_camera", return_value=mock_camera):
+                response = await client.get("/api/v1/camera/capture")
+
+                assert response.status_code == 503
+                data = response.json()
+                assert "failed to initialize" in data["detail"].lower()
+
+    @pytest.mark.asyncio
+    async def test_camera_capture_read_error(self):
+        """Test camera capture when read fails"""
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            mock_camera = AsyncMock()
+            mock_camera.initialize = AsyncMock(return_value=True)
+            mock_camera.enable = AsyncMock()
+            mock_camera.close = AsyncMock()
+            mock_camera.read = AsyncMock(side_effect=RuntimeError("Camera error"))
+
+            with patch("app.sensors.create_camera", return_value=mock_camera):
+                response = await client.get("/api/v1/camera/capture")
+
+                assert response.status_code == 500
+                data = response.json()
+                assert "error" in data["detail"].lower()
+
+                # Verify camera cleanup was attempted
+                mock_camera.close.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_camera_capture_create_camera_error(self):
+        """Test camera capture when camera creation fails"""
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            with patch(
+                "app.sensors.create_camera",
+                side_effect=Exception("Cannot create camera"),
+            ):
+                response = await client.get("/api/v1/camera/capture")
+
+                assert response.status_code == 500
+                data = response.json()
+                assert "cannot create camera" in data["detail"].lower()

@@ -22,6 +22,7 @@ from .models import (
     ConfigUpdateResponse,
     RedisConfigResponse,
     SensorControlResponse,
+    CameraImageResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -178,6 +179,52 @@ async def get_distance_history(
     except Exception as e:
         logger.error(f"Error getting distance history: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/camera/capture", response_model=CameraImageResponse)
+async def capture_camera_image():
+    """Capture and return a single image from the camera sensor (on-demand)"""
+    from app.sensors import create_camera
+
+    camera = None
+    try:
+        # Create camera sensor on-demand
+        camera = create_camera()
+
+        # Initialize camera
+        init_success = await camera.initialize()
+        if not init_success:
+            raise HTTPException(
+                status_code=503, detail="Failed to initialize camera sensor"
+            )
+
+        # Enable camera
+        await camera.enable()
+
+        # Capture image
+        frame_data = await camera.read()
+
+        # Extract response data
+        return CameraImageResponse(
+            image=frame_data["frame_base64"],
+            width=frame_data["width"],
+            height=frame_data["height"],
+            timestamp=frame_data["timestamp"],
+            frame_count=frame_data.get("frame_count"),
+            format="jpeg",  # Default format
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error capturing camera image: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        # Clean up camera resources
+        if camera:
+            try:
+                await camera.close()
+            except Exception as e:
+                logger.warning(f"Error closing camera: {e}")
 
 
 @router.post("/sensors/start", response_model=SensorControlResponse)

@@ -42,10 +42,8 @@ async def lifespan(app: FastAPI):
         # Initialize data loop and sensors
         await data_loop.initialize()
 
-        # Initialize camera for video feed
-        _camera = create_camera()
-        await _camera.initialize()
-        logger.info("Camera initialized for video feed")
+        # Note: Camera is not initialized at startup to save power
+        # It will be initialized on-demand when video streaming or capture is requested
 
         # Start the data collection loop
         await data_loop.start()
@@ -107,12 +105,21 @@ async def generate_video_frames():
     """
     Generate MJPEG video frames from VirtualCamera
     Yields frames in the format required for MJPEG streaming
+    Camera is initialized on-demand when streaming starts
+    Camera is closed when streaming ends to save power
     """
     global _camera
 
+    # Initialize camera on-demand if not already initialized
     if not _camera:
-        logger.error("Camera not initialized for video feed")
-        return
+        logger.info("Initializing camera for video streaming...")
+        try:
+            _camera = create_camera()
+            await _camera.initialize()
+            logger.info("Camera initialized successfully for video feed")
+        except Exception as e:
+            logger.error(f"Failed to initialize camera for video feed: {e}")
+            return
 
     try:
         while True:
@@ -134,6 +141,17 @@ async def generate_video_frames():
         logger.info("Video feed cancelled")
     except Exception as e:
         logger.error(f"Error generating video frames: {e}")
+    finally:
+        # Close camera when streaming ends to save power
+        if _camera:
+            try:
+                logger.info("Closing camera after video streaming ended")
+                await _camera.close()
+                _camera = None
+                logger.info("Camera closed successfully")
+            except Exception as e:
+                logger.warning(f"Error closing camera: {e}")
+                _camera = None
 
 
 @app.get("/video_feed")

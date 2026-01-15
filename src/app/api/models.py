@@ -78,6 +78,17 @@ class SensorHistoryResponse(BaseModel):
     readings: List[Dict[str, Any]]
 
 
+class CameraImageResponse(BaseModel):
+    """Camera image capture response"""
+
+    image: str = Field(..., description="Base64 encoded image data")
+    width: int = Field(..., description="Image width in pixels")
+    height: int = Field(..., description="Image height in pixels")
+    timestamp: float = Field(..., description="Capture timestamp")
+    frame_count: Optional[int] = Field(None, description="Frame count since start")
+    format: str = Field(default="jpeg", description="Image format (jpeg, png)")
+
+
 # Configuration Models
 class SensorConfig(BaseModel):
     """Sensor configuration update"""
