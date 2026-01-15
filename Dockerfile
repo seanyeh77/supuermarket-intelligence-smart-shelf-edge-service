@@ -1,4 +1,4 @@
-FROM nvcr.io/nvidia/l4t-base:r32.4.3
+FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
     UV_PROJECT_ENVIRONMENT="/opt/venv" \

@@ -12,7 +12,7 @@ cache:
 
 test:
   stage: test
-  image: nvcr.io/nvidia/l4t-base:r32.4.3
+  image: python:3.10-slim
   services:
     - redis:7-alpine
   variables:
@@ -23,26 +23,35 @@ test:
   before_script:
     # Install system dependencies
     - apt-get update -qq
-    - apt-get install -y -qq curl
-    
-    # Install uv
-    - curl -LsSf https://astral.sh/uv/install.sh | sh
-    - source $HOME/.local/bin/env
+    - pip install --no-cache-dir uv
 
-    # Create a virtual environment with Python 3.10
-    - uv venv .venv --python 3.10
-    - source .venv/bin/activate
+    # Install all dependencies including dev group
+    - uv sync --frozen
 
-    # Install dependencies into the environment
-    - uv pip install  .
-    - uv pip install pytest pytest-asyncio pytest-cov httpx
-    
   script:
     # Wait for Redis to be ready
-    - until nc -z redis 6379; do echo "Waiting for Redis..."; sleep 1; done || true
+    - |
+      python3 -c "
+      import socket
+      import time
+      import sys
+      for i in range(30):
+          try:
+              sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+              sock.settimeout(1)
+              sock.connect(('redis', 6379))
+              sock.close()
+              print('Redis is ready!')
+              sys.exit(0)
+          except:
+              print(f'Waiting for Redis... ({i+1}/30)')
+              time.sleep(1)
+      print('Redis failed to start')
+      sys.exit(1)
+      "
     
     # Run tests with coverage
-    - pytest -v --cov=app --cov-report=term-missing --cov-report=xml
+    - uv run pytest -v --cov=src/app --cov-report=term-missing --cov-report=xml
     
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   
@@ -60,12 +69,10 @@ lint:
   stage: test
   image: python:3.10-slim
   before_script:
-    - pip install --upgrade pip
-    - pip install uv
-    - uv pip install --system -e .
-    - uv pip install --system ruff mypy
+    - pip install --no-cache-dir uv
+    - uv sync --frozen
   script:
     # Run linting
-    - ruff check app/ tests/
-    - mypy app/
+    - uv run ruff check src/app/ tests/
+    - uv run mypy src/app/
   allow_failure: true
