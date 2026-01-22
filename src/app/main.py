@@ -221,6 +221,7 @@ def dev():
         development_app, host=settings.api_host, port=settings.api_port, reload=False
     )
 
+
 def prod():
     """Entry point for production (uv run prod)"""
     os.environ.setdefault("ENV_FILE", ".env")

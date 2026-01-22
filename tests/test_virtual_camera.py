@@ -36,14 +36,14 @@ class TestVirtualCamera:
         assert "format" in reading
         assert "frame_data" in reading
         assert "success" in reading
-        
+
         # Check data types
         assert isinstance(reading["timestamp"], float)
         assert isinstance(reading["frame_data"], str)
         assert reading["width"] == virtual_camera.width
         assert reading["height"] == virtual_camera.height
         assert reading["success"] is True
-        
+
         # Check frame_data contains base64 image
         assert len(reading["frame_data"]) > 0
 

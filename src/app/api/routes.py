@@ -208,10 +208,8 @@ async def capture_camera_image():
         # Extract response data - support both frame_data and image_base64 keys
         image_data = frame_data.get("frame_data") or frame_data.get("image_base64")
         if not image_data:
-            raise HTTPException(
-                status_code=500, detail="Camera returned no image data"
-            )
-        
+            raise HTTPException(status_code=500, detail="Camera returned no image data")
+
         return CameraImageResponse(
             image=image_data,
             width=frame_data["width"],
