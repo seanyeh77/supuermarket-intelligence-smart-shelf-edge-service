@@ -27,15 +27,25 @@ class TestVirtualCamera:
         """Test camera reading returns correct format"""
         reading = await virtual_camera.read()
 
-        assert "frame_id" in reading
+        # Check all required fields
+        assert "frame_count" in reading
         assert "timestamp" in reading
         assert "width" in reading
         assert "height" in reading
         assert "sensor" in reading
         assert "format" in reading
+        assert "frame_data" in reading
+        assert "success" in reading
+        
+        # Check data types
         assert isinstance(reading["timestamp"], float)
+        assert isinstance(reading["frame_data"], str)
         assert reading["width"] == virtual_camera.width
         assert reading["height"] == virtual_camera.height
+        assert reading["success"] is True
+        
+        # Check frame_data contains base64 image
+        assert len(reading["frame_data"]) > 0
 
     @pytest.mark.asyncio
     async def test_camera_frame_counter(self, virtual_camera):
@@ -44,9 +54,9 @@ class TestVirtualCamera:
         reading2 = await virtual_camera.read()
         reading3 = await virtual_camera.read()
 
-        assert reading1["frame_id"] == 1
-        assert reading2["frame_id"] == 2
-        assert reading3["frame_id"] == 3
+        assert reading1["frame_count"] == 1
+        assert reading2["frame_count"] == 2
+        assert reading3["frame_count"] == 3
 
     @pytest.mark.asyncio
     async def test_camera_capture_frame(self, virtual_camera):
@@ -78,7 +88,8 @@ class TestVirtualCamera:
 
         # Should be able to read when enabled
         reading = await camera.read()
-        assert "frame_id" in reading
+        assert "frame_count" in reading
+        assert "frame_data" in reading
 
         await camera.close()
 

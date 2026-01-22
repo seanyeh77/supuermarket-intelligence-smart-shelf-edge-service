@@ -205,14 +205,20 @@ async def capture_camera_image():
         # Capture image
         frame_data = await camera.read()
 
-        # Extract response data
+        # Extract response data - support both frame_data and image_base64 keys
+        image_data = frame_data.get("frame_data") or frame_data.get("image_base64")
+        if not image_data:
+            raise HTTPException(
+                status_code=500, detail="Camera returned no image data"
+            )
+        
         return CameraImageResponse(
-            image=frame_data["frame_base64"],
+            image=image_data,
             width=frame_data["width"],
             height=frame_data["height"],
             timestamp=frame_data["timestamp"],
-            frame_count=frame_data.get("frame_count"),
-            format="jpeg",  # Default format
+            frame_count=frame_data.get("frame_count") or frame_data.get("frame_id"),
+            format=frame_data.get("format", "jpeg").lower(),
         )
     except HTTPException:
         raise

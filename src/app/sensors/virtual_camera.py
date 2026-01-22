@@ -36,8 +36,8 @@ class VirtualCamera(SensorBase):
 
     async def read(self) -> Dict[str, Any]:
         """
-        Read simulated camera frame
-        Returns: Dictionary with frame metadata (no actual image data by default)
+        Read simulated camera frame with dummy image data
+        Returns: Dictionary with frame data including base64 encoded image
         """
         try:
             if not self._is_initialized:
@@ -52,20 +52,24 @@ class VirtualCamera(SensorBase):
 
             self._frame_count += 1
 
+            # Create a minimal 1x1 pixel PNG (base64 encoded)
+            # This is just a placeholder for testing
+            dummy_png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
             # Update health on successful read
             self._update_health_ok()
 
-            # Return metadata only (no actual frame data to save memory)
-            # In a real implementation, this would include the actual frame
+            # Return data format consistent with RealCamera
             return {
-                "frame_id": self._frame_count,
+                "success": True,
                 "timestamp": time.time(),
+                "sensor": self.name,
                 "width": self.width,
                 "height": self.height,
-                "sensor": self.name,
-                "format": "RGB",
-                "has_frame": False,  # Set to True when actual frame is needed
-                "note": "Virtual camera - no actual image data",
+                "frame_data": dummy_png,
+                "frame_count": self._frame_count,
+                "format": "png",
+                "encoding": "base64",
             }
         except Exception as e:
             error_msg = str(e)
