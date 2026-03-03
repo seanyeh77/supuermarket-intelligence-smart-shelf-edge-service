@@ -6,3 +6,6 @@ __pycache__/
 .idea/
 .vscode/
 htmlcov/
+
+# ruff
+.ruff_cache/

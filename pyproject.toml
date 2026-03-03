@@ -29,6 +29,7 @@ jetson = [
 
 [dependency-groups]
 dev = [
+    "mypy>=1.19.1",
     "ptw>=1.0.1",
     "pytest>=9.0.2",
     "pytest-asyncio>=1.3.0",

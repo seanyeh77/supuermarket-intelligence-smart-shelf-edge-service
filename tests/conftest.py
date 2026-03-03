@@ -2,6 +2,13 @@
 Pytest configuration and fixtures
 """
 
+import os
+
+# Must be set before any app module is imported so that app.main creates the
+# FastAPI application instance instead of leaving it as None.
+os.environ.setdefault("ENV_FILE", ".env")
+os.environ.setdefault("SENSOR_MODE", "VIRTUAL")
+
 import pytest_asyncio
 from typing import AsyncGenerator
 from app.core.redis_client import RedisClient
